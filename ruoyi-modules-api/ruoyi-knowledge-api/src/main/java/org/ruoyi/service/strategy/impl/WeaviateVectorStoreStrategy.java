@@ -45,23 +45,42 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
         return "weaviate";
     }
 
+    private WeaviateClient getOrCreateClient() {
+        if (client == null) {
+            String protocol = vectorStoreProperties.getWeaviate().getProtocol();
+            String host = vectorStoreProperties.getWeaviate().getHost();
+            client = new WeaviateClient(new Config(protocol, host));
+        }
+        return client;
+    }
+
     @Override
     public void createSchema(String kid, String embeddingModelName) {
-        String protocol = vectorStoreProperties.getWeaviate().getProtocol();
-        String host = vectorStoreProperties.getWeaviate().getHost();
+        WeaviateClient weaviateClient = getOrCreateClient();
         String className = vectorStoreProperties.getWeaviate().getClassname() + kid;
-        // 创建 Weaviate 客户端
-        client = new WeaviateClient(new Config(protocol, host));
+
         // 检查类是否存在，如果不存在就创建 schema
-        Result<Schema> schemaResult = client.schema().getter().run();
-        Schema schema = schemaResult.getResult();
-        boolean classExists = false;
-        for (WeaviateClass weaviateClass : schema.getClasses()) {
-            if (weaviateClass.getClassName().equals(className)) {
-                classExists = true;
-                break;
-            }
+        Result<Schema> schemaResult = weaviateClient.schema().getter().run();
+        if (schemaResult == null || schemaResult.hasErrors()) {
+            String err = (schemaResult == null || schemaResult.getError() == null)
+                    ? "unknown"
+                    : String.valueOf(schemaResult.getError());
+            log.error("Weaviate schema 查询失败, className={}, err={}", className, err);
+            throw new ServiceException("向量库连接失败: " + err);
         }
+        Schema schema = (schemaResult == null ? null : schemaResult.getResult());
+        boolean classExists = false;
+        if (schema != null && schema.getClasses() != null) {
+            for (WeaviateClass weaviateClass : schema.getClasses()) {
+                if (className.equals(weaviateClass.getClassName())) {
+                    classExists = true;
+                    break;
+                }
+            }
+        } else {
+            log.warn("Weaviate schema 查询为空，尝试直接创建 class: {}", className);
+        }
+
         if (!classExists) {
             // 类不存在，创建 schema
             WeaviateClass build = WeaviateClass.builder()
@@ -74,9 +93,11 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
                                     Property.builder().name("docId").dataType(Collections.singletonList("text")).build())
                     )
                     .build();
-            Result<Boolean> createResult = client.schema().classCreator().withClass(build).run();
+            Result<Boolean> createResult = weaviateClient.schema().classCreator().withClass(build).run();
             if (createResult.hasErrors()) {
-                log.error("Schema 创建失败: {}", createResult.getError());
+                String err = createResult.getError() == null ? "unknown" : String.valueOf(createResult.getError());
+                log.error("Schema 创建失败, className={}, err={}", className, err);
+                throw new ServiceException("向量库 schema 创建失败: " + err);
             } else {
                 log.info("Schema 创建成功: {}", className);
             }
@@ -86,6 +107,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
     @Override
     public void storeEmbeddings(StoreEmbeddingBo storeEmbeddingBo) {
         createSchema(storeEmbeddingBo.getKid(),storeEmbeddingBo.getEmbeddingModelName());
+        WeaviateClient weaviateClient = getOrCreateClient();
         EmbeddingModel embeddingModel = getEmbeddingModel(storeEmbeddingBo.getEmbeddingModelName(),  null);
         List<String> chunkList = storeEmbeddingBo.getChunkList();
         List<String> fidList = storeEmbeddingBo.getFids();
@@ -104,8 +126,8 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
                     "docId", docId
             );
             Float[] vector = toObjectArray(embedding.vector());
-            client.data().creator()
-                    .withClassName("LocalKnowledge" + kid)
+            weaviateClient.data().creator()
+                    .withClassName(vectorStoreProperties.getWeaviate().getClassname() + kid)
                     .withProperties(properties)
                     .withVector(vector)
                     .run();
@@ -119,6 +141,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
     @Override
     public List<String> getQueryVector(QueryVectorBo queryVectorBo) {
         createSchema(queryVectorBo.getKid(),queryVectorBo.getEmbeddingModelName());
+        WeaviateClient weaviateClient = getOrCreateClient();
         EmbeddingModel embeddingModel = getEmbeddingModel(queryVectorBo.getEmbeddingModelName(),null);
         Embedding queryEmbedding = embeddingModel.embed(queryVectorBo.getQuery()).content();
         float[] vector = queryEmbedding.vector();
@@ -150,7 +173,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
                 queryVectorBo.getMaxResults()
         );
 
-        Result<GraphQLResponse> result = client.graphQL().raw().withQuery(graphQLQuery).run();
+        Result<GraphQLResponse> result = weaviateClient.graphQL().raw().withQuery(graphQLQuery).run();
         List<String> resultList = new ArrayList<>();
         if (result != null && !result.hasErrors()) {
             Object data = result.getResult().getData();
@@ -191,6 +214,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
 
     @Override
     public void removeByDocId(String docId, String kid) {
+        WeaviateClient weaviateClient = getOrCreateClient();
         String className = vectorStoreProperties.getWeaviate().getClassname() + kid;
         // 构建 Where 条件
         WhereFilter whereFilter = WhereFilter.builder()
@@ -198,7 +222,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
                 .operator(Operator.Equal)
                 .valueText(docId)
                 .build();
-        ObjectsBatchDeleter deleter = client.batch().objectsBatchDeleter();
+        ObjectsBatchDeleter deleter = weaviateClient.batch().objectsBatchDeleter();
         Result<BatchDeleteResponse> result = deleter.withClassName(className)
                 .withWhere(whereFilter)
                 .run();
@@ -211,6 +235,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
 
     @Override
     public void removeByFid(String fid, String kid) {
+        WeaviateClient weaviateClient = getOrCreateClient();
         String className = vectorStoreProperties.getWeaviate().getClassname() + kid;
         // 构建 Where 条件
         WhereFilter whereFilter = WhereFilter.builder()
@@ -218,7 +243,7 @@ public class WeaviateVectorStoreStrategy extends AbstractVectorStoreStrategy {
                 .operator(Operator.Equal)
                 .valueText(fid)
                 .build();
-        ObjectsBatchDeleter deleter = client.batch().objectsBatchDeleter();
+        ObjectsBatchDeleter deleter = weaviateClient.batch().objectsBatchDeleter();
         Result<BatchDeleteResponse> result = deleter.withClassName(className)
                 .withWhere(whereFilter)
                 .run();

@@ -238,7 +238,12 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
             }
             baseMapper.insert(knowledgeInfo);
             if (knowledgeInfo != null) {
-                vectorStoreService.createSchema(String.valueOf(knowledgeInfo.getId()), bo.getEmbeddingModelName());
+                try {
+                    vectorStoreService.createSchema(String.valueOf(knowledgeInfo.getId()), bo.getEmbeddingModelName());
+                } catch (Exception ex) {
+                    // 本地检索模式下允许向量库不可用，避免阻断知识库创建。
+                    log.warn("创建向量 schema 失败，已降级为本地检索模式: {}", ex.getMessage());
+                }
             }
         } else {
             baseMapper.updateById(knowledgeInfo);
@@ -254,7 +259,11 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
         check(knowledgeInfo);
         map.put("kid", knowledgeInfo.getKid());
         // 删除向量数据
-        vectorStoreService.removeById(String.valueOf(knowledgeInfo.getId()), knowledgeInfo.getVectorModelName());
+        try {
+            vectorStoreService.removeById(String.valueOf(knowledgeInfo.getId()), knowledgeInfo.getVectorModelName());
+        } catch (Exception ex) {
+            log.warn("删除向量数据失败，继续执行本地数据删除: {}", ex.getMessage());
+        }
         // 删除附件和知识片段
         fragmentMapper.deleteByMap(map);
         attachMapper.deleteByMap(map);
@@ -318,6 +327,12 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
         if (chatModelVo == null) {
             chatModelVo = chatModelService.selectModelByCategoryWithHighestPriority(ChatModeType.VECTOR.getCode());
         }
+
+        if (chatModelVo == null) {
+            log.warn("未找到可用向量模型，跳过向量入库，docId={}", docId);
+            return;
+        }
+
         StoreEmbeddingBo storeEmbeddingBo = new StoreEmbeddingBo();
         storeEmbeddingBo.setKid(kid);
         storeEmbeddingBo.setDocId(docId);
@@ -327,7 +342,12 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
         storeEmbeddingBo.setEmbeddingModelName(knowledgeInfoVo.getEmbeddingModelName());
         storeEmbeddingBo.setApiKey(chatModelVo.getApiKey());
         storeEmbeddingBo.setBaseUrl(chatModelVo.getApiHost());
-        vectorStoreService.storeEmbeddings(storeEmbeddingBo);
+
+        try {
+            vectorStoreService.storeEmbeddings(storeEmbeddingBo);
+        } catch (Exception ex) {
+            log.warn("向量入库失败，已降级为本地检索模式，docId={}, err={}", docId, ex.getMessage());
+        }
     }
 
     /**

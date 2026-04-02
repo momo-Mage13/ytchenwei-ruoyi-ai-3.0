@@ -1,9 +1,7 @@
 package org.ruoyi.chain.loader;
 
-import dev.langchain4j.data.document.Document;
-import dev.langchain4j.data.document.DocumentParser;
-import dev.langchain4j.data.document.loader.FileSystemDocumentLoader;
-import dev.langchain4j.data.document.parser.apache.tika.ApacheTikaDocumentParser;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
@@ -29,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
@@ -81,27 +80,28 @@ public class PdfMinerUFileLoader implements ResourceLoader {
             //验证转换结果
             String verifyResult = verifyResult(tempPdf, outputPath, exitCode);
 
+            // MinerU 转换失败时，降级到直接解析 PDF，避免把错误文本当作文件路径。
+            if (verifyResult.startsWith("转换失败")) {
+                log.warn("{}，已降级为直接解析PDF文本", verifyResult);
+                return parsePdfDirectly(tempPdf);
+            }
+
             // 获取生成的.md文件路径
             Path mdFilePath = Paths.get(verifyResult);
             if (Files.exists(mdFilePath)) {
                 log.info("找到Markdown文件: " + mdFilePath);
-                DocumentParser documentParser = new ApacheTikaDocumentParser();
-                Document document = FileSystemDocumentLoader.loadDocument(mdFilePath.toString(), documentParser);
-                if (null != document) {
-                    content = document.text();
-                    // 判断是否md文档
-                    String fileType = FilenameUtils.getExtension(mdFilePath.getFileName().toString());
-                    //判断是否需要进行图片OCR识别
-                    if ("md".contains(fileType) && properties.getTransition().isEnableOcr()) {
-                        // 如果是md文件，查找所有图片语法，如果是本地图片，替换成网络图片
-                        StringBuffer sb = replaceImageUrl(content, mdFilePath);
-                        content = sb.toString();
-                    }
-                } else {
-                    log.warn("无法解析文档内容");
+                content = Files.readString(mdFilePath, StandardCharsets.UTF_8);
+                // 判断是否md文档
+                String fileType = FilenameUtils.getExtension(mdFilePath.getFileName().toString());
+                //判断是否需要进行图片OCR识别
+                if ("md".contains(fileType) && properties.getTransition().isEnableOcr()) {
+                    // 如果是md文件，查找所有图片语法，如果是本地图片，替换成网络图片
+                    StringBuffer sb = replaceImageUrl(content, mdFilePath);
+                    content = sb.toString();
                 }
             } else {
                 log.warn("未找到预期的 .md 文件");
+                return parsePdfDirectly(tempPdf);
             }
             return content;
         } catch (Exception e) {
@@ -445,5 +445,21 @@ public class PdfMinerUFileLoader implements ResourceLoader {
                 log.error("遍历输出目录失败", e);
             }
         }
+    }
+
+    /**
+     * MinerU 失败时的兜底解析逻辑：直接从 PDF 抽取文本。
+     */
+    private String parsePdfDirectly(File pdfFile) {
+        try (PDDocument document = PDDocument.load(pdfFile)) {
+            PDFTextStripper textStripper = new PDFTextStripper();
+            String text = textStripper.getText(document);
+            if (StringUtils.isNotBlank(text)) {
+                return text;
+            }
+        } catch (Exception ex) {
+            log.warn("直接解析PDF失败: {}", ex.getMessage());
+        }
+        return "";
     }
 }
