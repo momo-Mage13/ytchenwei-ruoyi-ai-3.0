@@ -6,25 +6,28 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
 import java.io.IOException;
 
 /**
- * sse工具类
- *
- * @author WangLe
+ * SSE 工具类。
  */
 @Slf4j
 public class SSEUtil {
 
     /**
-     * 发送SSE错误事件的封装方法
+     * 发送 SSE 错误事件。
      *
-     * @param sseEmitter sse事件对象
+     * @param sseEmitter   SSE 事件对象
      * @param errorMessage 错误信息
      */
     public static void sendErrorEvent(ResponseBodyEmitter sseEmitter, String errorMessage) {
+        if (sseEmitter instanceof SseErrorAware errorAware) {
+            errorAware.onErrorEvent(errorMessage);
+            return;
+        }
         try {
             sseEmitter.send(errorMessage);
         } catch (IOException e) {
-            log.error("SSE发送失败: {}", e.getMessage());
+            log.error("SSE send failed: {}", e.getMessage());
         }
-        // 不立即关闭，由上层策略决定是否继续重试或降级
+        // 不中断，由上层决定是否重试、降级或关闭
     }
 }
+
