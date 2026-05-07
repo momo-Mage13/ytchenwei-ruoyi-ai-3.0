@@ -124,4 +124,7 @@ public class PageQuery implements Serializable {
         this.pageNum = pageNum;
     }
 
+    public PageQuery() {
+    }
+
 }
