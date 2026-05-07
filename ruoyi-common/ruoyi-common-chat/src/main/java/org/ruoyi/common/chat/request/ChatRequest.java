@@ -3,6 +3,7 @@ package org.ruoyi.common.chat.request;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 import org.ruoyi.common.chat.entity.chat.Message;
+import org.ruoyi.common.chat.entity.chat.tool.Tools;
 
 import java.util.List;
 
@@ -93,5 +94,20 @@ public class ChatRequest {
      * 会话令牌（为避免在非Web线程中获取Request，入口处注入）
      */
     private String token;
+
+    /**
+     * 可用工具列表（Function Calling）
+     */
+    private List<Tools> tools;
+
+    /**
+     * 工具调用策略：auto / none / required
+     */
+    private String toolChoice;
+
+    /**
+     * 工具执行结果回传时对应的 tool_call_id
+     */
+    private String toolCallId;
 
 }

@@ -38,12 +38,18 @@ public class SiliconFlowChatServiceImpl implements IChatService {
         OpenAiStreamClient openAiStreamClient = ChatConfig.createOpenAiStreamClient(chatModelVo.getApiHost(), chatModelVo.getApiKey());
         List<Message> messages = chatRequest.getMessages();
         SSEEventSourceListener listener = ChatServiceHelper.createOpenAiListener(emitter, chatRequest);
-        ChatCompletion completion = ChatCompletion
+        ChatCompletion.ChatCompletionBuilder<?, ?> builder = ChatCompletion
             .builder()
             .messages(messages)
             .model(chatRequest.getModel())
-            .stream(true)
-            .build();
+            .stream(true);
+        if (chatRequest.getTools() != null && !chatRequest.getTools().isEmpty()) {
+            builder.tools(chatRequest.getTools());
+        }
+        if (chatRequest.getToolChoice() != null) {
+            builder.toolChoice(chatRequest.getToolChoice());
+        }
+        ChatCompletion completion = builder.build();
         try {
             openAiStreamClient.streamChatCompletion(completion, listener);
         } catch (Exception ex) {
