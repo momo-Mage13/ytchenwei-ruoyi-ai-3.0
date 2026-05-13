@@ -2,6 +2,7 @@ package org.ruoyi.service;
 
 import org.ruoyi.common.chat.entity.chat.Message;
 import org.ruoyi.common.chat.entity.chat.tool.Tools;
+import org.ruoyi.domain.vo.ToolCallRequest;
 
 import java.util.List;
 import java.util.Map;

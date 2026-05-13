@@ -395,7 +395,6 @@
         <module>ruoyi-modules-api</module>
         <module>ruoyi-admin</module>
         <module>ruoyi-extend</module>
-        <module>ruoyi-program</module>
         <module>ruoyi-edu</module>
         <module>ruoyi-manage</module>
     </modules>
