@@ -26,6 +26,8 @@
         <!-- 新添加的数字人模块-->
         <module>ruoyi-aihuman</module>
         <module>ruoyi-workflow</module>
+        <!-- 智慧教学模块 -->
+        <module>ruoyi-edu</module>
     </modules>
 
     <properties>
