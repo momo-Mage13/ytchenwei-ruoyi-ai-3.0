@@ -1,0 +1,441 @@
+{
+  "info": {
+    "name": "智慧教学模块-API测试",
+    "description": "课程管理和学生管理模块的API接口测试集合",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "课程管理",
+      "item": [
+        {
+          "name": "查询课程列表",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/course/list?pageNum=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course", "list"],
+              "query": [
+                {
+                  "key": "pageNum",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "courseName",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "courseCategory",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "查询课程列表，支持分页和条件查询"
+          },
+          "response": []
+        },
+        {
+          "name": "获取课程详情",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/course/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course", "1"]
+            },
+            "description": "根据ID获取课程详细信息"
+          },
+          "response": []
+        },
+        {
+          "name": "新增课程",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseName\": \"Java编程基础\",\n  \"courseCode\": \"JAVA001\",\n  \"courseIntro\": \"Java入门课程，适合零基础学员学习\",\n  \"courseCategory\": \"编程语言\",\n  \"difficulty\": 1,\n  \"teacher\": \"张老师\",\n  \"courseHour\": 48,\n  \"courseTarget\": \"掌握Java基础语法和面向对象编程思想\",\n  \"courseContent\": \"第一章：Java概述\\n第二章：环境搭建\\n第三章：基础语法\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/edu/course",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course"]
+            },
+            "description": "新增一门课程"
+          },
+          "response": []
+        },
+        {
+          "name": "修改课程",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"courseName\": \"Java编程基础（更新版）\",\n  \"teacher\": \"李老师\",\n  \"courseHour\": 56\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/edu/course",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course"]
+            },
+            "description": "修改课程信息"
+          },
+          "response": []
+        },
+        {
+          "name": "删除课程",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/course/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course", "1"]
+            },
+            "description": "删除单个课程"
+          },
+          "response": []
+        },
+        {
+          "name": "批量删除课程",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/course/1,2,3",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course", "1,2,3"]
+            },
+            "description": "批量删除多个课程"
+          },
+          "response": []
+        },
+        {
+          "name": "导出课程数据",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/course/export",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course", "export"]
+            },
+            "description": "导出课程数据为Excel文件"
+          },
+          "response": []
+        },
+        {
+          "name": "生成AI大纲",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseIntro\": \"这是一门Python数据分析课程，教授如何使用Python进行数据处理、分析和可视化。\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/edu/course/generateOutline",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "course", "generateOutline"]
+            },
+            "description": "使用AI生成课程大纲"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "学生管理",
+      "item": [
+        {
+          "name": "查询学生列表",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/student/list?pageNum=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student", "list"],
+              "query": [
+                {
+                  "key": "pageNum",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "name",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "clazz",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "major",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "查询学生列表，支持分页和条件查询"
+          },
+          "response": []
+        },
+        {
+          "name": "获取学生详情",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/student/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student", "1"]
+            },
+            "description": "根据ID获取学生详细信息"
+          },
+          "response": []
+        },
+        {
+          "name": "新增学生",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentNo\": \"2024001\",\n  \"name\": \"张三\",\n  \"gender\": 1,\n  \"age\": 20,\n  \"phone\": \"13800138000\",\n  \"email\": \"zhangsan@example.com\",\n  \"clazz\": \"计算机1班\",\n  \"major\": \"计算机科学与技术\",\n  \"address\": \"北京市海淀区\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/edu/student",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student"]
+            },
+            "description": "新增一名学生"
+          },
+          "response": []
+        },
+        {
+          "name": "修改学生",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1,\n  \"phone\": \"13800138001\",\n  \"email\": \"zhangsan_new@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/edu/student",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student"]
+            },
+            "description": "修改学生信息"
+          },
+          "response": []
+        },
+        {
+          "name": "删除学生",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/student/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student", "1"]
+            },
+            "description": "删除单个学生"
+          },
+          "response": []
+        },
+        {
+          "name": "批量删除学生",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/student/1,2,3",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student", "1,2,3"]
+            },
+            "description": "批量删除多个学生"
+          },
+          "response": []
+        },
+        {
+          "name": "导出学生数据",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/student/export",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student", "export"]
+            },
+            "description": "导出学生数据为Excel文件"
+          },
+          "response": []
+        },
+        {
+          "name": "分析学生学习行为",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/edu/student/analyze/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["edu", "student", "analyze", "1"]
+            },
+            "description": "使用AI分析学生的学习行为"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "Bearer your_token_here",
+      "type": "string"
+    }
+  ]
+}

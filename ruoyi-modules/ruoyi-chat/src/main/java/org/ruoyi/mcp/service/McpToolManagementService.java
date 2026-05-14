@@ -30,37 +30,27 @@ public class McpToolManagementService {
         McpConfig config = mcpInfoService.getAllActiveMcpConfig();
         if (config.getMcpServers() != null) {
             int successCount = 0;
-            int failCount = 0;
             int totalCount = config.getMcpServers().size();
 
             for (Map.Entry<String, McpServerConfig> entry : config.getMcpServers().entrySet()) {
                 String serverName = entry.getKey();
                 McpServerConfig serverConfig = entry.getValue();
 
-                try {
-                    System.out.println("Starting MCP server: " + serverName);
-                    System.out.println("Starting MCP serverConfig: " + serverConfig);
-                    // 启动 MCP 服务器进程
-                    boolean started = mcpProcessManager.startMcpServer(serverName, serverConfig);
+                System.out.println("Starting MCP server: " + serverName);
+                System.out.println("Starting MCP serverConfig: " + serverConfig);
+                // 启动 MCP 服务器进程
+                boolean started = mcpProcessManager.startMcpServer(serverName,serverConfig);
 
-                    if (started) {
-                        successCount++;
-                        System.out.println("✓ MCP server [" + serverName + "] started successfully");
-                    } else {
-                        failCount++;
-                        System.err.println("✗ Failed to start MCP server [" + serverName + "]");
-                    }
-                } catch (Exception e) {
-                    failCount++;
-                    System.err.println("✗ 启动 MCP server [" + serverName + "] 时发生异常: " + e.getMessage());
-                    e.printStackTrace();
-                    // 继续启动其他服务器，不中断整个初始化过程
+                if (started) {
+                    successCount++;
+                    System.out.println("✓ MCP server [" + serverName + "] started successfully");
+                } else {
+                    System.err.println("✗ Failed to start MCP server [" + serverName + "]");
                 }
             }
 
             System.out.println("MCP tools initialization completed. " +
-                    successCount + "/" + totalCount + " tools started. " +
-                    (failCount > 0 ? failCount + " failed." : ""));
+                    successCount + "/" + totalCount + " tools started.");
         }
     }
 

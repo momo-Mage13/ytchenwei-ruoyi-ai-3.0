@@ -29,23 +29,10 @@ public class McpProcessManager {
         try {
             log.info("启动MCP服务器进程: {}", serverName);
 
-            // 验证命令是否为空或无效
-            String command = serverConfig.getCommand();
-            if (command == null || command.trim().isEmpty()) {
-                log.error("MCP服务器 [{}] 的命令为空", serverName);
-                throw new IllegalArgumentException("MCP服务器命令不能为空: " + serverName);
-            }
-            
-            // 去除命令两端的空格
-            command = command.trim();
-
             ProcessBuilder processBuilder = new ProcessBuilder();
 
             // 构建命令
-            List<String> commandList = buildCommandListWithFullPaths(command, serverConfig.getArgs());
-
-            // 打印调试信息，帮助排查问题
-            log.info("MCP服务器 [{}] 完整命令: {}", serverName, String.join(" ", commandList));
+            List<String> commandList = buildCommandListWithFullPaths(serverConfig.getCommand(), serverConfig.getArgs());
 
 
             processBuilder.command(commandList);
@@ -79,8 +66,8 @@ public class McpProcessManager {
             processReaders.put(serverName, reader);
 
             // 存储进程引用
-           // McpServerProcess serverProcess = new McpServerProcess(serverName, process, serverConfig);
-           // mcpServerProcesses.put(serverName, serverProcess);
+            McpServerProcess serverProcess = new McpServerProcess(serverName, process, serverConfig);
+            mcpServerProcesses.put(serverName, serverProcess);
             // 启动日志读取线程
             executorService.submit(() -> readProcessOutput(serverName, process));
             // 启动 MCP 通信监听线程
@@ -193,64 +180,13 @@ public class McpProcessManager {
     private List<String> buildCommandListWithFullPaths(String command, List<String> args) {
         List<String> commandList = new ArrayList<>();
 
-        if (isWindows()) {
-            // Windows 系统特殊处理
-            if ("npx".equalsIgnoreCase(command)) {
-                // 尝试使用常见的 npx 路径
-                String[] possiblePaths = {
-                    "C:\\Program Files\\nodejs\\npx.cmd",
-                    "C:\\Program Files (x86)\\nodejs\\npx.cmd",
-                    System.getenv("APPDATA") + "\\npm\\npx.cmd"
-                };
-                
-                String npxPath = null;
-                for (String path : possiblePaths) {
-                    if (path != null && new File(path).exists()) {
-                        npxPath = path;
-                        break;
-                    }
-                }
-                
-                if (npxPath != null) {
-                    log.info("找到 npx 路径: {}", npxPath);
-                    commandList.add(npxPath);
-                } else {
-                    // 如果找不到，尝试使用 cmd /c npx
-                    log.warn("未找到 npx.cmd 文件，尝试使用 cmd /c npx");
-                    commandList.add("cmd.exe");
-                    commandList.add("/c");
-                    commandList.add("npx");
-                }
-                commandList.addAll(args);
-            } else if ("node".equalsIgnoreCase(command)) {
-                // 类似处理 node 命令
-                String[] possiblePaths = {
-                    "C:\\Program Files\\nodejs\\node.exe",
-                    "C:\\Program Files (x86)\\nodejs\\node.exe"
-                };
-                
-                String nodePath = null;
-                for (String path : possiblePaths) {
-                    if (path != null && new File(path).exists()) {
-                        nodePath = path;
-                        break;
-                    }
-                }
-                
-                if (nodePath != null) {
-                    log.info("找到 node 路径: {}", nodePath);
-                    commandList.add(nodePath);
-                } else {
-                    commandList.add("node");
-                }
-                commandList.addAll(args);
-            } else {
-                // 其他命令直接添加
-                commandList.add(command);
-                commandList.addAll(args);
-            }
+        if (isWindows() && "npx".equalsIgnoreCase(command)) {
+            // 在 Windows 上使用 cmd.exe 包装以确保兼容性
+            commandList.add("cmd.exe");
+            commandList.add("/c");
+            commandList.add("npx");
+            commandList.addAll(args);
         } else {
-            // Unix/Linux/Mac 系统
             commandList.add(command);
             commandList.addAll(args);
         }
