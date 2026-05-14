@@ -17,9 +17,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class RuoYiAIApplication {
 
     public static void main(String[] args) {
-        SpringApplication application = new SpringApplication(RuoYiAIApplication.class);
-        application.setApplicationStartup(new BufferingApplicationStartup(2048));
-        application.run(args);
-        System.out.println("(♥◠‿◠)ﾉﾞ  RuoYiAI启动成功   ლ(´ڡ`ლ)ﾞ");
+        try {
+            SpringApplication application = new SpringApplication(RuoYiAIApplication.class);
+            application.setApplicationStartup(new BufferingApplicationStartup(2048));
+            application.run(args);
+            System.out.println("(♥◠‿◠)ﾉﾞ  RuoYiAI启动成功   ლ(´ڡ`ლ)ﾞ");
+        } catch (Exception e) {
+            System.err.println("RuoYiAI启动失败: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
 }

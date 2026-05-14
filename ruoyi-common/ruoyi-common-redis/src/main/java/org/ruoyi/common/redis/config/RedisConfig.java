@@ -10,6 +10,7 @@ import org.ruoyi.common.redis.handler.KeyPrefixHandler;
 import org.ruoyi.common.redis.manager.PlusSpringCacheManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Bean;
 @Slf4j
 @AutoConfiguration
 @EnableCaching
+@ConditionalOnProperty(name = "spring.data.redis.host", matchIfMissing = false)
 @EnableConfigurationProperties(RedissonProperties.class)
 public class RedisConfig {
 

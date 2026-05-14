@@ -1,7 +1,5 @@
 package org.ruoyi.common.core.exception;
 
-import java.io.Serial;
-
 /**
  * 业务异常
  *
@@ -9,7 +7,6 @@ import java.io.Serial;
  */
 public final class ServiceException extends RuntimeException {
 
-    @Serial
     private static final long serialVersionUID = 1L;
 
     /**

@@ -21,8 +21,13 @@ public class SystemApplicationRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        ossConfigService.init();
-        log.info("初始化OSS配置成功");
+        try {
+            ossConfigService.init();
+            log.info("初始化OSS配置成功");
+        } catch (Exception e) {
+            log.error("初始化OSS配置失败，但不影响应用启动: {}", e.getMessage());
+            // 不抛出异常，允许应用继续启动
+        }
     }
 
 }

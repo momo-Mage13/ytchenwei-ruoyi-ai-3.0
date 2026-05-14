@@ -10,7 +10,6 @@ import org.ruoyi.common.core.exception.ServiceException;
 import org.ruoyi.common.core.utils.StringUtils;
 import org.ruoyi.common.core.utils.sql.SqlUtil;
 
-import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +22,6 @@ import java.util.List;
 @Data
 public class PageQuery implements Serializable {
 
-    @Serial
     private static final long serialVersionUID = 1L;
 
     /**

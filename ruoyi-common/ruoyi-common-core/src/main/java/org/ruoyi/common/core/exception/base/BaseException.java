@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 import org.ruoyi.common.core.utils.MessageUtils;
 import org.ruoyi.common.core.utils.StringUtils;
 
-import java.io.Serial;
+
 
 /**
  * 基础异常
@@ -18,7 +18,7 @@ import java.io.Serial;
 @NoArgsConstructor
 public class BaseException extends RuntimeException {
 
-    @Serial
+
     private static final long serialVersionUID = 1L;
 
     /**

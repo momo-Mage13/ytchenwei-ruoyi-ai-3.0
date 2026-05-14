@@ -2,13 +2,14 @@ package org.ruoyi.mcp.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.ruoyi.common.core.utils.MapstructUtils;
     import org.ruoyi.core.page.TableDataInfo;
     import org.ruoyi.core.page.PageQuery;
     import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import lombok.RequiredArgsConstructor;
 import org.ruoyi.domain.McpInfo;
 import org.ruoyi.domain.bo.McpInfoBo;
 import org.ruoyi.domain.vo.McpInfoVo;
@@ -29,6 +30,7 @@ import java.util.*;
  * @author ageerle
  * @date Sat Aug 09 16:50:58 CST 2025
  */
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class McpInfoServiceImpl implements McpInfoService {
@@ -223,7 +225,15 @@ public class McpInfoServiceImpl implements McpInfoService {
 
     private McpServerConfig convertToMcpServerConfig(McpInfo tool) {
         McpServerConfig config = new McpServerConfig();
-        config.setCommand(tool.getCommand());
+        
+        // 验证命令字段
+        String command = tool.getCommand();
+        if (command == null || command.trim().isEmpty()) {
+            log.warn("MCP工具 [{}] 的命令为空，跳过该配置", tool.getServerName());
+            throw new IllegalArgumentException("MCP工具命令不能为空: " + tool.getServerName());
+        }
+        
+        config.setCommand(command.trim());
 
         try {
             // 解析 args
@@ -243,6 +253,7 @@ public class McpInfoServiceImpl implements McpInfoService {
             }
 
         } catch (Exception e) {
+            log.error("解析MCP工具 [{}] 的配置失败", tool.getServerName(), e);
             config.setArgs(new ArrayList<>());
             config.setEnv(new HashMap<>());
         }
