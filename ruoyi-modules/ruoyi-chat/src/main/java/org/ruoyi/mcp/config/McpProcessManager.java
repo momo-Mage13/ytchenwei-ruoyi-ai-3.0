@@ -26,14 +26,23 @@ public class McpProcessManager {
      * 启动 MCP 服务器进程（支持环境变量）
      */
     public boolean startMcpServer(String serverName, McpServerConfig serverConfig) {
+        List<String> commandList = null;
         try {
             log.info("启动MCP服务器进程: {}", serverName);
+            log.info("MCP服务器配置: {}", serverConfig);
 
             ProcessBuilder processBuilder = new ProcessBuilder();
 
             // 构建命令
-            List<String> commandList = buildCommandListWithFullPaths(serverConfig.getCommand(), serverConfig.getArgs());
-
+            commandList = buildCommandListWithFullPaths(serverConfig.getCommand(), serverConfig.getArgs());
+            
+            // 验证命令列表
+            if (commandList == null || commandList.isEmpty()) {
+                log.error("命令列表为空，无法启动MCP服务器: {}", serverName);
+                return false;
+            }
+            
+            log.info("完整命令列表: {}", commandList);
 
             processBuilder.command(commandList);
 
@@ -87,12 +96,12 @@ public class McpProcessManager {
             return true;
 
         } catch (IOException e) {
-            log.error("启动MCP服务器进程失败: " + serverName, e);
+            log.error("启动MCP服务器进程失败: {}, 命令: {}, 配置: {}", serverName, commandList, serverConfig, e);
 
             // 更新服务器状态为禁用
             //mcpInfoService.disableTool(serverName);
 
-            throw new RuntimeException("Failed to start MCP server process: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to start MCP server process: " + e.getMessage() + ", 命令: " + commandList, e);
 
         }
 
@@ -179,18 +188,32 @@ public class McpProcessManager {
      */
     private List<String> buildCommandListWithFullPaths(String command, List<String> args) {
         List<String> commandList = new ArrayList<>();
+        
+        // 验证命令参数
+        if (command == null || command.trim().isEmpty()) {
+            log.error("MCP服务器命令为空");
+            return commandList;
+        }
+        
+        String cleanCommand = command.trim();
+        log.info("原始命令: '{}', 清理后命令: '{}'", command, cleanCommand);
 
-        if (isWindows() && "npx".equalsIgnoreCase(command)) {
+        if (isWindows() && "npx".equalsIgnoreCase(cleanCommand)) {
             // 在 Windows 上使用 cmd.exe 包装以确保兼容性
             commandList.add("cmd.exe");
             commandList.add("/c");
             commandList.add("npx");
-            commandList.addAll(args);
+            if (args != null) {
+                commandList.addAll(args);
+            }
         } else {
-            commandList.add(command);
-            commandList.addAll(args);
+            commandList.add(cleanCommand);
+            if (args != null) {
+                commandList.addAll(args);
+            }
         }
 
+        log.info("最终命令列表: {}", commandList);
         return commandList;
     }
     /**

@@ -102,6 +102,10 @@ pdf:
     # 是否开启图片OCR
     enable-ocr: true
 
+--- # MCP配置 - 禁用自动启动（数据库中存在错误配置）
+mcp:
+  auto-start: false
+
 
 
 

@@ -72,6 +72,12 @@
             <artifactId>ruoyi-aihuman</artifactId>
         </dependency>
 
+        <!-- 智慧教学模块 -->
+        <dependency>
+            <groupId>org.ruoyi</groupId>
+            <artifactId>ruoyi-edu</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
