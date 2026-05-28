@@ -9,7 +9,7 @@ import org.redisson.spring.starter.RedissonAutoConfiguration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@SpringBootApplication(scanBasePackages = {"org.ruoyi", "org.ruoyi.aihuman"}, exclude = {
+@SpringBootApplication(scanBasePackages = {"org.ruoyi"}, exclude = {
         RedissonAutoConfiguration.class,
         RedisAutoConfiguration.class,
         RedisRepositoriesAutoConfiguration.class
