@@ -2,7 +2,7 @@ package org.ruoyi.common.core.domain.model;
 
 import lombok.Data;
 
-import java.io.Serial;
+
 
 /**
  * 游客登录用户身份权限
@@ -12,7 +12,7 @@ import java.io.Serial;
 @Data
 public class VisitorLoginBody {
 
-    @Serial
+
     private static final long serialVersionUID = 1L;
 
     private String code;

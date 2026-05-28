@@ -32,41 +32,25 @@ public class McpToolManagementService {
             int successCount = 0;
             int totalCount = config.getMcpServers().size();
 
-            System.out.println("找到 " + totalCount + " 个活跃的MCP服务器配置");
-            
             for (Map.Entry<String, McpServerConfig> entry : config.getMcpServers().entrySet()) {
                 String serverName = entry.getKey();
                 McpServerConfig serverConfig = entry.getValue();
 
-                System.out.println("准备启动MCP服务器: " + serverName);
-                System.out.println("服务器配置详情: " + serverConfig);
-                
-                // 验证配置
-                if (serverConfig.getCommand() == null || serverConfig.getCommand().trim().isEmpty()) {
-                    System.err.println("✗ MCP服务器 [" + serverName + "] 命令为空，跳过启动");
-                    continue;
-                }
-                
+                System.out.println("Starting MCP server: " + serverName);
+                System.out.println("Starting MCP serverConfig: " + serverConfig);
                 // 启动 MCP 服务器进程
-                try {
-                    boolean started = mcpProcessManager.startMcpServer(serverName, serverConfig);
+                boolean started = mcpProcessManager.startMcpServer(serverName,serverConfig);
 
-                    if (started) {
-                        successCount++;
-                        System.out.println("✓ MCP服务器 [" + serverName + "] 启动成功");
-                    } else {
-                        System.err.println("✗ MCP服务器 [" + serverName + "] 启动失败");
-                    }
-                } catch (Exception e) {
-                    System.err.println("✗ MCP服务器 [" + serverName + "] 启动异常: " + e.getMessage());
-                    e.printStackTrace();
+                if (started) {
+                    successCount++;
+                    System.out.println("✓ MCP server [" + serverName + "] started successfully");
+                } else {
+                    System.err.println("✗ Failed to start MCP server [" + serverName + "]");
                 }
             }
 
-            System.out.println("MCP工具初始化完成. " +
-                    successCount + "/" + totalCount + " 个工具启动成功。");
-        } else {
-            System.out.println("没有找到活跃的MCP服务器配置");
+            System.out.println("MCP tools initialization completed. " +
+                    successCount + "/" + totalCount + " tools started.");
         }
     }
 

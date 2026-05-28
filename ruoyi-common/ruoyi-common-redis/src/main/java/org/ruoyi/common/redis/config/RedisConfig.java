@@ -3,28 +3,17 @@ package org.ruoyi.common.redis.config;
 import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.Redisson;
-import org.redisson.api.RedissonClient;
 import org.redisson.codec.JsonJacksonCodec;
-import org.redisson.config.Config;
-import org.redisson.spring.data.connection.RedissonConnectionFactory;
 import org.redisson.spring.starter.RedissonAutoConfigurationCustomizer;
 import org.ruoyi.common.redis.config.properties.RedissonProperties;
 import org.ruoyi.common.redis.handler.KeyPrefixHandler;
 import org.ruoyi.common.redis.manager.PlusSpringCacheManager;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
-import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 /**
  * redis配置
@@ -42,18 +31,6 @@ public class RedisConfig {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Value("${spring.data.redis.host:127.0.0.1}")
-    private String redisHost;
-
-    @Value("${spring.data.redis.port:6379}")
-    private Integer redisPort;
-
-    @Value("${spring.data.redis.password:}")
-    private String redisPassword;
-
-    @Value("${spring.data.redis.database:0}")
-    private Integer redisDatabase;
 
     @Bean
     public RedissonAutoConfigurationCustomizer redissonCustomizer() {
@@ -96,90 +73,11 @@ public class RedisConfig {
     }
 
     /**
-     * 创建RedissonClient Bean
-     */
-    @Bean
-    @ConditionalOnMissingBean(RedissonClient.class)
-    public RedissonClient redissonClient() {
-        Config config = new Config();
-        config.setThreads(redissonProperties.getThreads())
-            .setNettyThreads(redissonProperties.getNettyThreads())
-            .setCodec(new JsonJacksonCodec(objectMapper));
-        
-        RedissonProperties.SingleServerConfig singleServerConfig = redissonProperties.getSingleServerConfig();
-        if (ObjectUtil.isNotNull(singleServerConfig)) {
-            // 使用单机模式，从 Spring Data Redis 配置中读取地址
-            String address = "redis://" + redisHost + ":" + redisPort;
-            config.useSingleServer()
-                .setAddress(address)
-                .setDatabase(redisDatabase)
-                .setNameMapper(new KeyPrefixHandler(redissonProperties.getKeyPrefix()))
-                .setTimeout(singleServerConfig.getTimeout())
-                .setClientName(singleServerConfig.getClientName())
-                .setIdleConnectionTimeout(singleServerConfig.getIdleConnectionTimeout())
-                .setSubscriptionConnectionPoolSize(singleServerConfig.getSubscriptionConnectionPoolSize())
-                .setConnectionMinimumIdleSize(singleServerConfig.getConnectionMinimumIdleSize())
-                .setConnectionPoolSize(singleServerConfig.getConnectionPoolSize());
-            
-            // 如果有密码，设置密码
-            if (ObjectUtil.isNotEmpty(redisPassword)) {
-                config.useSingleServer().setPassword(redisPassword);
-            }
-        }
-        
-        log.info("Redisson客户端初始化完成，连接地址: redis://{}:{}", redisHost, redisPort);
-        return Redisson.create(config);
-    }
-
-    /**
      * 自定义缓存管理器 整合spring-cache
      */
     @Bean
     public CacheManager cacheManager() {
         return new PlusSpringCacheManager();
-    }
-
-    /**
-     * Redisson连接工厂，用于Spring Data Redis操作
-     */
-    @Bean
-    public RedissonConnectionFactory redissonConnectionFactory(RedissonClient redissonClient) {
-        return new RedissonConnectionFactory(redissonClient);
-    }
-
-    /**
-     * RedisTemplate配置
-     */
-    @Bean
-    @ConditionalOnMissingBean(name = "redisTemplate")
-    public RedisTemplate<Object, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
-        RedisTemplate<Object, Object> template = new RedisTemplate<>();
-        template.setConnectionFactory(connectionFactory);
-        
-        // 使用StringRedisSerializer来序列化和反序列化redis的key
-        StringRedisSerializer stringSerializer = new StringRedisSerializer();
-        template.setKeySerializer(stringSerializer);
-        template.setHashKeySerializer(stringSerializer);
-        
-        // 使用GenericJackson2JsonRedisSerializer来序列化和反序列化redis的value
-        GenericJackson2JsonRedisSerializer jsonSerializer = new GenericJackson2JsonRedisSerializer();
-        template.setValueSerializer(jsonSerializer);
-        template.setHashValueSerializer(jsonSerializer);
-        
-        template.afterPropertiesSet();
-        return template;
-    }
-
-    /**
-     * StringRedisTemplate配置
-     */
-    @Bean
-    @ConditionalOnMissingBean(StringRedisTemplate.class)
-    public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory connectionFactory) {
-        StringRedisTemplate stringRedisTemplate = new StringRedisTemplate();
-        stringRedisTemplate.setConnectionFactory(connectionFactory);
-        stringRedisTemplate.afterPropertiesSet();
-        return stringRedisTemplate;
     }
 
     /**

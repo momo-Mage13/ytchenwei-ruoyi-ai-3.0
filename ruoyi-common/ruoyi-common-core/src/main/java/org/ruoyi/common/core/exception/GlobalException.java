@@ -1,7 +1,5 @@
 package org.ruoyi.common.core.exception;
 
-import java.io.Serial;
-
 /**
  * 全局异常
  *
@@ -9,7 +7,6 @@ import java.io.Serial;
  */
 public class GlobalException extends RuntimeException {
 
-    @Serial
     private static final long serialVersionUID = 1L;
 
     /**
