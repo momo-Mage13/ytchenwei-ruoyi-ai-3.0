@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.ruoyi.education.mapper.EduLearningPathMapper">
+
+    <resultMap type="org.ruoyi.education.domain.EduLearningPath" id="EduLearningPathResult">
+        <id property="id" column="id"/>
+        <result property="studentId" column="student_id"/>
+        <result property="courseId" column="course_id"/>
+        <result property="pathName" column="path_name"/>
+        <result property="pathData" column="path_data"/>
+        <result property="currentStep" column="current_step"/>
+        <result property="totalSteps" column="total_steps"/>
+        <result property="progress" column="progress"/>
+        <result property="aiGenerated" column="ai_generated"/>
+        <result property="status" column="status"/>
+        <result property="startTime" column="start_time"/>
+        <result property="completeTime" column="complete_time"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <select id="selectLearningPathList" resultType="org.ruoyi.education.domain.vo.EduLearningPathVo">
+        SELECT
+            elp.id,
+            elp.student_id,
+            elp.course_id,
+            elp.path_name,
+            elp.path_data,
+            elp.current_step,
+            elp.total_steps,
+            elp.progress,
+            elp.ai_generated,
+            elp.status,
+            elp.start_time,
+            elp.complete_time,
+            elp.create_time,
+            elp.update_time,
+            elp.remark,
+            s.user_name as student_name,
+            c.course_name
+        FROM edu_learning_path elp
+        LEFT JOIN sys_user s ON elp.student_id = s.user_id
+        LEFT JOIN edu_course c ON elp.course_id = c.id
+        <where>
+            <if test="studentId != null">
+                AND elp.student_id = #{studentId}
+            </if>
+            <if test="courseId != null">
+                AND elp.course_id = #{courseId}
+            </if>
+            <if test="pathName != null and pathName != ''">
+                AND elp.path_name LIKE CONCAT('%', #{pathName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND elp.status = #{status}
+            </if>
+            <if test="aiGenerated != null">
+                AND elp.ai_generated = #{aiGenerated}
+            </if>
+        </where>
+        ORDER BY elp.create_time DESC
+    </select>
+
+</mapper>

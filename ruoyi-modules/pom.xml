@@ -24,6 +24,7 @@
         <module>ruoyi-wechat</module>
         <module>ruoyi-graph</module>
         <module>ruoyi-workflow</module>
+        <module>ruoyi-edu</module>
     </modules>
 
     <properties>

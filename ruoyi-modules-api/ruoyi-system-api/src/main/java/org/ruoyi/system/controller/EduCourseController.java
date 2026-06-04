@@ -85,6 +85,7 @@ public class EduCourseController {
     @SaCheckPermission("edu:course:edit")
     @Log(title = "课程管理", businessType = BusinessType.UPDATE)
     @PutMapping()
+    @PostMapping("/edit")
     public R<Void> edit(@Validated(EditGroup.class) @RequestBody EduCourseBo bo) {
         Boolean result = eduCourseService.updateByBo(bo);
         return result ? R.ok() : R.fail();
