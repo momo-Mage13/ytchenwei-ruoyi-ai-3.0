@@ -15,6 +15,9 @@ public interface IEduEnrollmentService {
     /** 当前用户选修的课程ID列表 */
     List<Long> myCourseIds();
 
+    /** 指定学生在修课程ID列表（学业档案用，跨课程聚合） */
+    List<Long> courseIdsOfStudent(Long userId);
+
     /** 校验当前用户已选修指定课程，否则抛异常 */
     void checkEnrolled(Long courseId);
 

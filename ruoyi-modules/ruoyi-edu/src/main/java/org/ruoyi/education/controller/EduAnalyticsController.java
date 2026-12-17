@@ -69,6 +69,16 @@ public class EduAnalyticsController {
     }
 
     /**
+     * 学生学业档案（教师端，跨课程聚合）
+     */
+    @SaCheckPermission("education:analytics:archive")
+    @GetMapping("/archive/{userId}")
+    public R<Map<String, Object>> studentArchive(
+        @NotNull(message = "学生不能为空") @PathVariable Long userId) {
+        return R.ok(analyticsService.studentArchive(userId));
+    }
+
+    /**
      * 学生个体详情
      */
     @SaCheckPermission("education:analytics:list")

@@ -48,6 +48,23 @@ public class EduEnrollmentServiceImpl implements IEduEnrollmentService {
     }
 
     @Override
+    public List<Long> courseIdsOfStudent(Long userId) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        EduStudent student = studentMapper.selectOne(
+            Wrappers.lambdaQuery(EduStudent.class).eq(EduStudent::getUserId, userId));
+        if (student == null) {
+            return Collections.emptyList();
+        }
+        return enrollmentMapper.selectList(
+                Wrappers.lambdaQuery(EduEnrollment.class)
+                    .eq(EduEnrollment::getStudentId, student.getId())
+                    .ne(EduEnrollment::getStatus, "dropped"))
+            .stream().map(EduEnrollment::getCourseId).distinct().collect(Collectors.toList());
+    }
+
+    @Override
     public void checkEnrolled(Long courseId) {
         if (courseId == null || !myCourseIds().contains(courseId)) {
             throw new ServiceException("你未选修该课程，无法进行此操作");

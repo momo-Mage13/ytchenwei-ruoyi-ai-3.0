@@ -11,6 +11,8 @@ import org.ruoyi.education.domain.EduCodeSubmission;
 import org.ruoyi.education.domain.EduHomework;
 import org.ruoyi.education.domain.EduKnowledgePoint;
 import org.ruoyi.education.domain.EduQuestion;
+import org.ruoyi.education.domain.EduReviewItem;
+import org.ruoyi.education.domain.EduTodo;
 import org.ruoyi.education.domain.EduTraining;
 import org.ruoyi.education.domain.EduTrainingStage;
 import org.ruoyi.education.mapper.EduAnswerRecordMapper;
@@ -18,11 +20,16 @@ import org.ruoyi.education.mapper.EduCodeSubmissionMapper;
 import org.ruoyi.education.mapper.EduHomeworkMapper;
 import org.ruoyi.education.mapper.EduKnowledgePointMapper;
 import org.ruoyi.education.mapper.EduQuestionMapper;
+import org.ruoyi.education.mapper.EduReviewItemMapper;
+import org.ruoyi.education.mapper.EduTodoMapper;
 import org.ruoyi.education.mapper.EduTrainingMapper;
 import org.ruoyi.education.mapper.EduTrainingStageMapper;
 import org.ruoyi.education.service.IEduAnalyticsService;
 import org.ruoyi.education.service.IEduEnrollmentService;
+import org.ruoyi.system.domain.EduCourse;
 import org.ruoyi.system.domain.EduStudent;
+import org.ruoyi.system.mapper.EduCourseMapper;
+import org.ruoyi.system.mapper.EduStudentMapper;
 import org.ruoyi.system.mapper.SysUserMapper;
 import org.springframework.stereotype.Service;
 
@@ -57,6 +64,10 @@ public class EduAnalyticsServiceImpl implements IEduAnalyticsService {
     private final EduTrainingStageMapper stageMapper;
     private final IEduEnrollmentService enrollmentService;
     private final SysUserMapper sysUserMapper;
+    private final EduStudentMapper studentMapper;
+    private final EduCourseMapper courseMapper;
+    private final EduReviewItemMapper reviewItemMapper;
+    private final EduTodoMapper todoMapper;
 
     @Override
     public Map<String, Object> classOverview(Long courseId) {
@@ -528,6 +539,105 @@ public class EduAnalyticsServiceImpl implements IEduAnalyticsService {
             ? -1.0 : ((BigDecimal) m.get("avgScore")).doubleValue()));
         quality.put("attentionStudents", attention);
         return quality;
+    }
+
+    @Override
+    public Map<String, Object> studentArchive(Long userId) {
+        EduStudent student = studentMapper.selectOne(
+            Wrappers.lambdaQuery(EduStudent.class).eq(EduStudent::getUserId, userId));
+        if (student == null) {
+            throw new ServiceException("学生不存在或未绑定账号");
+        }
+
+        List<Long> courseIds = enrollmentService.courseIdsOfStudent(userId);
+        Map<String, Object> archive = new LinkedHashMap<>();
+
+        Map<String, Object> basic = new LinkedHashMap<>();
+        basic.put("userId", userId);
+        basic.put("name", student.getName());
+        basic.put("studentNo", student.getStudentNo());
+        basic.put("clazz", student.getClazz());
+        basic.put("major", student.getMajor());
+        archive.put("basic", basic);
+        archive.put("courseCount", courseIds.size());
+
+        // 跨课程提交聚合
+        List<EduCodeSubmission> all = submissionsOf(userId, null, null);
+        Map<Long, List<EduCodeSubmission>> byCourse = all.stream()
+            .filter(s -> s.getCourseId() != null)
+            .collect(Collectors.groupingBy(EduCodeSubmission::getCourseId));
+
+        List<Map<String, Object>> courses = new ArrayList<>();
+        for (Long courseId : courseIds) {
+            EduCourse course = courseMapper.selectById(courseId);
+            List<EduCodeSubmission> subs = byCourse.getOrDefault(courseId, List.of());
+            BigDecimal avgScore = avg(effectiveScores(subs));
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("courseId", courseId);
+            row.put("courseName", course == null ? "课程#" + courseId : course.getCourseName());
+            row.put("submissionCount", subs.size());
+            row.put("avgScore", avgScore);
+            row.put("passed", avgScore != null && avgScore.doubleValue() >= 60);
+            row.put("lastSubmitTime", subs.stream().map(EduCodeSubmission::getSubmitTime)
+                .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null));
+            courses.add(row);
+        }
+        archive.put("courses", courses);
+
+        // 跨课程薄弱知识点（掌握度最低 5 个）
+        List<Map<String, Object>> weak = new ArrayList<>();
+        for (Long courseId : courseIds) {
+            for (Map<String, Object> kp : knowledgeMasteryPersonal(courseId, userId)) {
+                if (kp.get("mastery") == null) {
+                    continue;
+                }
+                Map<String, Object> item = new LinkedHashMap<>(kp);
+                item.put("courseId", courseId);
+                weak.add(item);
+            }
+        }
+        weak.sort(Comparator.comparing(m -> ((BigDecimal) m.get("mastery")).doubleValue()));
+        archive.put("weakPoints", weak.stream().limit(5).toList());
+
+        // 复盘记录与待办统计
+        archive.put("reviewPending", countOrNull(reviewItemMapper.selectCount(
+            Wrappers.lambdaQuery(EduReviewItem.class)
+                .eq(EduReviewItem::getStudentId, userId)
+                .eq(EduReviewItem::getStatus, 0))));
+        archive.put("reviewMastered", countOrNull(reviewItemMapper.selectCount(
+            Wrappers.lambdaQuery(EduReviewItem.class)
+                .eq(EduReviewItem::getStudentId, userId)
+                .eq(EduReviewItem::getStatus, 1))));
+        archive.put("todoPending", countOrNull(todoMapper.selectCount(
+            Wrappers.lambdaQuery(EduTodo.class)
+                .eq(EduTodo::getUserId, userId)
+                .eq(EduTodo::getStatus, 0))));
+        archive.put("todoFinished", countOrNull(todoMapper.selectCount(
+            Wrappers.lambdaQuery(EduTodo.class)
+                .eq(EduTodo::getUserId, userId)
+                .eq(EduTodo::getStatus, 1))));
+
+        // 最近动态
+        archive.put("recentSubmissions", all.stream()
+            .sorted(Comparator.comparing(EduCodeSubmission::getSubmitTime,
+                Comparator.nullsLast(Comparator.reverseOrder())))
+            .limit(10)
+            .map(s -> {
+                Map<String, Object> sv = new LinkedHashMap<>();
+                sv.put("courseId", s.getCourseId());
+                sv.put("bizType", s.getBizType());
+                sv.put("bizId", s.getBizId());
+                sv.put("finalScore", s.getFinalScore());
+                sv.put("objectiveScore", s.getObjectiveScore());
+                sv.put("status", s.getStatus());
+                sv.put("submitTime", s.getSubmitTime());
+                return sv;
+            }).toList());
+        return archive;
+    }
+
+    private long countOrNull(Long value) {
+        return value == null ? 0 : value;
     }
 
     // ================= 私有 =================
