@@ -44,6 +44,12 @@ public interface IEduReviewItemService {
     Boolean deleteByIds(List<Long> ids);
 
     /**
+     * 自动归档：答错或未通过时写入一条待补强记录（同题已有待补强记录则不重复）
+     */
+    void autoArchive(Long courseId, String sourceType, Long sourceId, Long knowledgePointId,
+                     String wrongAnswer, String correctAnswer, String analysis);
+
+    /**
      * 我的复盘统计（按知识点与来源分组）
      */
     Map<String, Object> myStats();

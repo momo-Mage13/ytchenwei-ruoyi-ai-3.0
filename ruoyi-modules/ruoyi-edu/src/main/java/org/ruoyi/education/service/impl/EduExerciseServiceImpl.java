@@ -26,6 +26,7 @@ import org.ruoyi.education.mapper.EduJudgeCaseMapper;
 import org.ruoyi.education.mapper.EduQuestionMapper;
 import org.ruoyi.education.service.IEduEnrollmentService;
 import org.ruoyi.education.service.IEduExerciseService;
+import org.ruoyi.education.service.IEduReviewItemService;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ public class EduExerciseServiceImpl implements IEduExerciseService {
     private final EduCodeSubmissionMapper submissionMapper;
     private final EduAnswerRecordMapper answerRecordMapper;
     private final IEduEnrollmentService enrollmentService;
+    private final IEduReviewItemService reviewItemService;
     private final JudgeService judgeService;
 
     @Override
@@ -93,6 +95,11 @@ public class EduExerciseServiceImpl implements IEduExerciseService {
         record.setScore(correct ? BigDecimal.valueOf(100) : BigDecimal.ZERO);
         record.setAnswerTime(new Date());
         answerRecordMapper.insert(record);
+        if (!correct) {
+            reviewItemService.autoArchive(question.getCourseId(), "question",
+                question.getId(), firstKnowledgePointId(question.getKnowledgePoints()),
+                bo.getAnswer(), question.getAnswer(), question.getAnalysis());
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("correct", correct);
@@ -123,6 +130,13 @@ public class EduExerciseServiceImpl implements IEduExerciseService {
                 .orderByAsc(EduJudgeCase::getSortOrder));
         judgeService.judge(submission, cases, question.getTitle(), question.getTitle());
         submissionMapper.insert(submission);
+        boolean passed = submission.getObjectiveScore() != null
+            && submission.getObjectiveScore().compareTo(BigDecimal.valueOf(100)) >= 0;
+        if (!passed) {
+            reviewItemService.autoArchive(question.getCourseId(), sourceTypeOf(bo.getBizType()),
+                question.getId(), firstKnowledgePointId(question.getKnowledgePoints()),
+                bo.getCode(), null, "编程题未通过全部测试用例");
+        }
         return MapstructUtils.convert(submission, EduCodeSubmissionVo.class);
     }
 
@@ -175,8 +189,39 @@ public class EduExerciseServiceImpl implements IEduExerciseService {
         return submission;
     }
 
-    private void fillBizName(EduCodeSubmissionVo vo) {
-        if (vo.getBizId() == null) {
+    /**
+     * 取题目关联的第一个知识点ID（knowledge_points 为逗号分隔字符串）
+     */
+    private Long firstKnowledgePointId(String knowledgePoints) {
+        if (knowledgePoints == null || knowledgePoints.isBlank()) {
+            return null;
+        }
+        String first = knowledgePoints.split(",")[0].trim();
+        try {
+            return Long.valueOf(first);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 提交业务类型 → 复盘来源类型
+     */
+    private String sourceTypeOf(Integer bizType) {
+        if (bizType == null) {
+            return "question";
+        }
+        String type = String.valueOf(bizType);
+        if (EduConstants.SUBMIT_TRAINING.equals(type)) {
+            return "training";
+        }
+        if (EduConstants.SUBMIT_HOMEWORK.equals(type)) {
+            return "homework";
+        }
+        return "question";
+    }
+
+    private void fillBizName(EduCodeSubmissionVo vo) {        if (vo.getBizId() == null) {
             return;
         }
         EduQuestion question = questionMapper.selectById(vo.getBizId());

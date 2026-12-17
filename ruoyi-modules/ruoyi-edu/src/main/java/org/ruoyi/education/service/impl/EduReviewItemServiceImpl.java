@@ -145,6 +145,34 @@ public class EduReviewItemServiceImpl extends ServiceImpl<EduReviewItemMapper, E
         return stats;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void autoArchive(Long courseId, String sourceType, Long sourceId, Long knowledgePointId,
+                            String wrongAnswer, String correctAnswer, String analysis) {
+        Long userId = LoginHelper.getUserId();
+        Long pending = baseMapper.selectCount(
+            Wrappers.lambdaQuery(EduReviewItem.class)
+                .eq(EduReviewItem::getStudentId, userId)
+                .eq(EduReviewItem::getSourceType, sourceType)
+                .eq(EduReviewItem::getSourceId, sourceId)
+                .eq(EduReviewItem::getStatus, 0));
+        if (pending != null && pending > 0) {
+            // 已存在待补强记录，避免同一道题反复归档
+            return;
+        }
+        EduReviewItem item = new EduReviewItem();
+        item.setStudentId(userId);
+        item.setCourseId(courseId);
+        item.setSourceType(sourceType);
+        item.setSourceId(sourceId);
+        item.setKnowledgePointId(knowledgePointId);
+        item.setWrongAnswer(StringUtils.substring(wrongAnswer, 0, 500));
+        item.setCorrectAnswer(StringUtils.substring(correctAnswer, 0, 500));
+        item.setAnalysis(analysis);
+        item.setStatus(0);
+        baseMapper.insert(item);
+    }
+
     private LambdaQueryWrapper<EduReviewItem> buildQueryWrapper(EduReviewItemBo bo) {
         LambdaQueryWrapper<EduReviewItem> lqw = Wrappers.lambdaQuery(EduReviewItem.class);
         lqw.eq(EduReviewItem::getStudentId, LoginHelper.getUserId());
