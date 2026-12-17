@@ -39,4 +39,9 @@ public interface IEduAnalyticsService {
      * 学生学业档案（教师端，跨课程聚合）
      */
     Map<String, Object> studentArchive(Long userId);
+
+    /**
+     * 我的课程掌握度与能力档案（学生端，跨课程聚合）
+     */
+    Map<String, Object> masteryProfile();
 }

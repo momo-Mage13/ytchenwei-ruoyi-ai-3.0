@@ -640,6 +640,82 @@ public class EduAnalyticsServiceImpl implements IEduAnalyticsService {
         return value == null ? 0 : value;
     }
 
+    @Override
+    public Map<String, Object> masteryProfile() {
+        Long userId = LoginHelper.getUserId();
+        List<Long> courseIds = enrollmentService.myCourseIds();
+        Map<String, Object> profile = new LinkedHashMap<>();
+        profile.put("courseCount", courseIds.size());
+
+        // 各课程知识点掌握度
+        List<Map<String, Object>> courses = new ArrayList<>();
+        List<BigDecimal> allMastery = new ArrayList<>();
+        for (Long courseId : courseIds) {
+            EduCourse course = courseMapper.selectById(courseId);
+            List<Map<String, Object>> kps = knowledgeMasteryPersonal(courseId, userId);
+            List<BigDecimal> values = kps.stream()
+                .map(k -> (BigDecimal) k.get("mastery"))
+                .filter(Objects::nonNull).toList();
+            BigDecimal courseAvg = avg(values);
+            allMastery.addAll(values);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("courseId", courseId);
+            row.put("courseName", course == null ? "课程#" + courseId : course.getCourseName());
+            row.put("avgMastery", courseAvg);
+            row.put("knowledgePoints", kps);
+            courses.add(row);
+        }
+        profile.put("courses", courses);
+        profile.put("avgMastery", avg(allMastery));
+
+        // 能力维度
+        Map<String, Object> dims = new LinkedHashMap<>();
+        List<EduAnswerRecord> answers = answerRecordMapper.selectList(
+            Wrappers.lambdaQuery(EduAnswerRecord.class).eq(EduAnswerRecord::getUserId, userId));
+        long correct = answers.stream().filter(a -> a.getIsCorrect() != null && a.getIsCorrect() == 1).count();
+        dims.put("practiceTotal", answers.size());
+        dims.put("practiceCorrect", correct);
+        dims.put("practiceCorrectRate", answers.isEmpty() ? null
+            : round(correct * 100.0 / answers.size()));
+
+        List<EduCodeSubmission> homework = submissionMapper.selectList(
+            Wrappers.lambdaQuery(EduCodeSubmission.class)
+                .eq(EduCodeSubmission::getUserId, userId)
+                .eq(EduCodeSubmission::getBizType, Integer.valueOf(EduConstants.SUBMIT_HOMEWORK)));
+        dims.put("homeworkCount", homework.size());
+        dims.put("homeworkAvgScore", avg(effectiveScores(homework)));
+
+        int stageTotal = 0;
+        int stagePassed = 0;
+        for (Long courseId : courseIds) {
+            for (EduTraining training : publishedTrainings(courseId)) {
+                for (EduTrainingStage stage : stagesOf(training.getId())) {
+                    stageTotal++;
+                    if (bestEffective(userId, Integer.valueOf(EduConstants.SUBMIT_TRAINING),
+                        stage.getId(), passLine(stage))) {
+                        stagePassed++;
+                    }
+                }
+            }
+        }
+        dims.put("trainingStageTotal", stageTotal);
+        dims.put("trainingStagePassed", stagePassed);
+        dims.put("trainingPassRate", stageTotal == 0 ? null : round(stagePassed * 100.0 / stageTotal));
+
+        long reviewTotal = countOrNull(reviewItemMapper.selectCount(
+            Wrappers.lambdaQuery(EduReviewItem.class).eq(EduReviewItem::getStudentId, userId)));
+        long reviewMastered = countOrNull(reviewItemMapper.selectCount(
+            Wrappers.lambdaQuery(EduReviewItem.class)
+                .eq(EduReviewItem::getStudentId, userId)
+                .eq(EduReviewItem::getStatus, 1)));
+        dims.put("reviewTotal", reviewTotal);
+        dims.put("reviewMastered", reviewMastered);
+        dims.put("reviewMasteryRate", reviewTotal == 0 ? null
+            : round(reviewMastered * 100.0 / reviewTotal));
+        profile.put("dims", dims);
+        return profile;
+    }
+
     // ================= 私有 =================
 
     private List<Map<String, Object>> knowledgeMasteryPersonal(Long courseId, Long userId) {

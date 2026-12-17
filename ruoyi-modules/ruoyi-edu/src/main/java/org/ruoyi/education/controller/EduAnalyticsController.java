@@ -79,6 +79,15 @@ public class EduAnalyticsController {
     }
 
     /**
+     * 我的课程掌握度与能力档案（学生端）
+     */
+    @SaCheckPermission("education:analytics:my")
+    @GetMapping("/masteryProfile")
+    public R<Map<String, Object>> masteryProfile() {
+        return R.ok(analyticsService.masteryProfile());
+    }
+
+    /**
      * 学生个体详情
      */
     @SaCheckPermission("education:analytics:list")
