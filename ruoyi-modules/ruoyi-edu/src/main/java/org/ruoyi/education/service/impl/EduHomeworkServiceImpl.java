@@ -25,6 +25,7 @@ import org.ruoyi.education.mapper.EduHomeworkMapper;
 import org.ruoyi.education.mapper.EduJudgeCaseMapper;
 import org.ruoyi.education.service.IEduEnrollmentService;
 import org.ruoyi.education.service.IEduHomeworkService;
+import org.ruoyi.education.service.IEduMessageService;
 import org.ruoyi.education.service.IEduSubmissionService;
 import org.ruoyi.system.domain.EduCourse;
 import org.ruoyi.system.domain.SysUser;
@@ -52,6 +53,7 @@ public class EduHomeworkServiceImpl extends ServiceImpl<EduHomeworkMapper, EduHo
     private final JudgeService judgeService;
     private final IEduEnrollmentService enrollmentService;
     private final IEduSubmissionService submissionService;
+    private final IEduMessageService messageService;
     private final EduCourseMapper courseMapper;
     private final SysUserMapper sysUserMapper;
 
@@ -106,7 +108,12 @@ public class EduHomeworkServiceImpl extends ServiceImpl<EduHomeworkMapper, EduHo
         if (homework.getStartTime() == null) {
             homework.setStartTime(new Date());
         }
-        return baseMapper.updateById(homework) > 0;
+        boolean ok = baseMapper.updateById(homework) > 0;
+        if (ok) {
+            messageService.syncHomeworkPublished(homework.getId(), homework.getCourseId(),
+                homework.getTitle(), homework.getDeadline());
+        }
+        return ok;
     }
 
     @Override
