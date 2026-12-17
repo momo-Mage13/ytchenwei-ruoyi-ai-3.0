@@ -154,7 +154,7 @@ public class EduCourseControllerTest {
     void testGenerateOutline() {
         // 模拟Service返回大纲
         String outline = "第一章：Java概述\n第二章：环境搭建";
-        when(eduCourseService.generateAiOutline(anyString())).thenReturn(outline);
+        when(eduCourseService.generateAiOutline(anyString(), anyString())).thenReturn(outline);
 
         // 执行测试
         R<String> result = eduCourseController.generateOutline(testCourse);

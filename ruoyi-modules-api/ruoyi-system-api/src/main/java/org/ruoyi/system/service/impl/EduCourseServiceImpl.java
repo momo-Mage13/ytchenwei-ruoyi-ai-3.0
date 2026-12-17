@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ruoyi.common.chat.deepseek.DeepSeekClient;
 import org.ruoyi.common.core.exception.ServiceException;
 import org.ruoyi.common.core.utils.MapstructUtils;
 import org.ruoyi.common.core.utils.StringUtils;
@@ -35,6 +36,7 @@ import java.util.List;
 public class EduCourseServiceImpl implements IEduCourseService {
 
     private final EduCourseMapper baseMapper;
+    private final DeepSeekClient deepSeekClient;
 
     /**
      * 查询课程
@@ -118,56 +120,38 @@ public class EduCourseServiceImpl implements IEduCourseService {
     }
 
     /**
-     * 生成AI大纲
+     * 生成AI大纲（DeepSeek真实生成，课程名称+简介任一即可）
      */
     @Override
-    public String generateAiOutline(String description) {
-        log.info("开始生成AI大纲，描述: {}", description);
-        
-        // TODO: 后续集成真实的AI服务
-        // 目前返回模拟数据
-        return generateMockOutline(description);
-    }
-    
-    /**
-     * 生成模拟大纲（备用）
-     */
-    private String generateMockOutline(String description) {
-        StringBuilder outline = new StringBuilder();
-        outline.append("# 课程大纲\n\n");
-        outline.append("## 第一章 课程介绍\n");
-        outline.append("- 1.1 课程概述\n");
-        outline.append("- 1.2 学习目标\n\n");
-        outline.append("## 第二章 基础知识\n");
-        outline.append("- 2.1 基本概念\n");
-        outline.append("- 2.2 核心原理\n\n");
-        outline.append("## 第三章 实践应用\n");
-        outline.append("- 3.1 案例分析\n");
-        outline.append("- 3.2 项目实战\n\n");
-        outline.append("## 第四章 总结与展望\n");
-        outline.append("- 4.1 课程总结\n");
-        outline.append("- 4.2 未来发展方向\n");
-        return outline.toString();
+    public String generateAiOutline(String courseName, String courseIntro) {
+        if (StringUtils.isBlank(courseName) && StringUtils.isBlank(courseIntro)) {
+            throw new ServiceException("课程名称与课程简介不能同时为空");
+        }
+        StringBuilder input = new StringBuilder();
+        if (StringUtils.isNotBlank(courseName)) {
+            input.append("课程名称：").append(courseName.trim()).append('\n');
+        }
+        if (StringUtils.isNotBlank(courseIntro)) {
+            input.append("课程简介：").append(courseIntro.trim());
+        }
+        String system = "你是职业本科课程建设专家，擅长根据课程信息编制结构清晰的课程简介与教学大纲。";
+        String user = "请根据以下课程信息，生成一份完整的课程简介与教学大纲（markdown格式），"
+            + "包含课程定位、课程目标、各章节主题与要点、实践环节安排（不少于8个章节，覆盖基础到综合实践）：\n" + input;
+        return deepSeekClient.chat(system, user);
     }
 
     /**
-     * 异步生成AI大纲
+     * 异步生成AI大纲并保存到课程
      */
     @Async
     @Override
     public void generateAiOutlineAsync(String description, Long courseId) {
         try {
-            log.info("异步生成AI大纲开始，课程ID: {}", courseId);
-            String outline = generateAiOutline(description);
-            
-            // 更新课程的AI大纲
+            String outline = generateAiOutline(null, description);
             EduCourse course = new EduCourse();
             course.setId(courseId);
-            // 将大纲保存到数据库（需要根据实际表结构调整）
-            // 如果edu_course表有ai_outline字段，可以这样保存：
-            // course.setAiOutline(outline);
-            // baseMapper.updateById(course);
-            
+            course.setAiOutline(outline);
+            baseMapper.updateById(course);
             log.info("异步生成AI大纲完成，课程ID: {}, 大纲长度: {}", courseId, outline.length());
         } catch (Exception e) {
             log.error("异步生成AI大纲失败，课程ID: {}", courseId, e);

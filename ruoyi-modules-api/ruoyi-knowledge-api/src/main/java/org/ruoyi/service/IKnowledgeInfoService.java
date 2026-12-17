@@ -67,4 +67,9 @@ public interface IKnowledgeInfoService {
      * 上传附件
      */
     void upload(KnowledgeInfoUploadBo bo) throws Exception;
+
+    /**
+     * 解析文档并入库（分块写 knowledge_fragment，可选向量入库；kid 须传数字 id 字符串）
+     */
+    void storeContent(org.springframework.web.multipart.MultipartFile file, String kid);
 }

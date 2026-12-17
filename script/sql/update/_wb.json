@@ -1,0 +1,69 @@
+{
+ "code": 200,
+ "msg": "操作成功",
+ "data": {
+  "training": {
+   "id": "9200000000000007001",
+   "name": "学生成绩管理系统",
+   "intro": "以控制台程序形式分关卡完成学生成绩管理系统的菜单框架、成绩录入统计与排序输出，体验完整的迭代开发过程。",
+   "taskBook": "<h3>一、实训目标</h3><p>通过分关迭代的方式，完成一个学生成绩管理系统（控制台版）的核心功能，掌握顺序、分支、循环结构与数组的综合运用。</p><h3>二、任务总体说明</h3><p>系统共3个关卡：第1关实现菜单框架与基本交互；第2关实现成绩录入与统计（总和、平均分）；第3关实现成绩降序排序输出。每个关卡有明确的输入输出约定和自动评判用例，综合分达到60分即通过该关。</p><h3>三、考核方式</h3><p>每关提交C源代码，系统自动编译运行并逐用例评判，客观分（用例通过率）与AI代码质量分加权得到综合分；通关模式为闯关制，通过前一关才能解锁下一关。</p><h3>四、环境说明</h3><p>在线编译环境支持标准C（C89/C99），程序从标准输入读取数据，向标准输出写结果。</p>",
+   "guideBook": "<h3>实训指导书</h3><p><b>第1关 菜单框架：</b>先打印两行固定菜单文本，再用scanf读入一个整数choice；choice为0输出Bye并结束，否则输出Menu shown。注意printf格式串与题目要求逐字符一致。</p><p><b>第2关 成绩录入与统计：</b>先读成绩个数n，再循环读入n个整数成绩并累加；平均值用浮点类型计算，输出保留两位小数，输出格式为sum=总和,avg=平均值。</p><p><b>第3关 成绩降序排序：</b>读入n及n个成绩存入数组，用选择排序或冒泡排序降序排列后依次输出，逗号分隔、无空格、末尾无逗号。</p><p>每一关都建议先在工作台用自定义输入运行验证，再提交判分；若编译失败，请仔细阅读编译日志定位语法错误。</p>",
+   "gateMode": 1,
+   "hours": 16
+  },
+  "stages": [
+   {
+    "id": "9200000000000007101",
+    "name": "第1关：菜单框架",
+    "description": "<p>程序启动后依次输出两行菜单：\n<code>=== Student Score System ===</code>\n<code>1.Add 2.List 0.Exit</code>\n然后读入一个整数choice（用户选项）。若choice为0，输出<code>Bye</code>并结束；否则输出<code>Menu shown</code>。</p><p>输入样例1：0 → 前两行菜单后输出Bye\n输入样例2：1 → 前两行菜单后输出Menu shown</p>",
+    "guidance": "<p>1）用两个printf输出菜单（注意换行符）；\n2）用scanf(\"%d\",&choice)读入选项；\n3）if-else判断输出Bye或Menu shown。</p>",
+    "starterCode": "#include <stdio.h>\nint main()\n{\n    int choice;\n    printf(\"=== Student Score System ===\\n\");\n    printf(\"1.Add 2.List 0.Exit\\n\");\n    scanf(\"%d\", &choice);\n    /* TODO: choice为0输出Bye，否则输出Menu shown */\n    return 0;\n}\n",
+    "knowledgePoints": "9200000000000003001",
+    "passScore": 60,
+    "sortOrder": 1,
+    "caseNames": [
+     "选择退出",
+     "选择其他"
+    ],
+    "locked": false,
+    "passed": true,
+    "bestScore": 98.0,
+    "attemptCount": 1
+   },
+   {
+    "id": "9200000000000007102",
+    "name": "第2关：成绩录入与统计",
+    "description": "<p>先读入成绩个数n（1≤n≤100），再读入n个整数成绩（0~100，空格分隔）。输出一行：<code>sum=S,avg=A</code>，S为总分（整数），A为平均分（保留两位小数）。</p><p>输入样例：3回车90 85 70 → 输出sum=245,avg=81.67</p>",
+    "guidance": "<p>1）定义数组和累加变量；\n2）for循环读入n个成绩并累加；\n3）平均值用double计算，printf(\"%.2f\",avg)控制两位小数。</p>",
+    "starterCode": "#include <stdio.h>\nint main()\n{\n    int n, i, score[100], sum = 0;\n    scanf(\"%d\", &n);\n    for (i = 0; i < n; i++) {\n        /* TODO: 读入成绩并累加 */\n    }\n    /* TODO: 输出 sum=S,avg=A（avg保留两位小数） */\n    return 0;\n}\n",
+    "knowledgePoints": "9200000000000003005",
+    "passScore": 60,
+    "sortOrder": 2,
+    "caseNames": [
+     "三个成绩",
+     "两个成绩"
+    ],
+    "locked": false,
+    "passed": false,
+    "attemptCount": 0
+   },
+   {
+    "id": "9200000000000007103",
+    "name": "第3关：成绩降序排序",
+    "description": "<p>读入成绩个数n（1≤n≤100）及n个整数成绩，将成绩按从大到小排序后输出在一行，用英文逗号分隔，末尾不换行不加逗号。</p><p>输入样例：5回车78 92 65 88 54 → 输出92,88,78,65,54</p>",
+    "guidance": "<p>1）读入n个成绩存入数组；\n2）双重循环冒泡或选择排序（降序）；\n3）循环输出，逗号只在元素之间输出。</p>",
+    "starterCode": "#include <stdio.h>\nint main()\n{\n    int n, i, j, t, a[100];\n    scanf(\"%d\", &n);\n    for (i = 0; i < n; i++) scanf(\"%d\", &a[i]);\n    /* TODO: 降序排序并按逗号分隔输出 */\n    return 0;\n}\n",
+    "knowledgePoints": "9200000000000003012",
+    "passScore": 60,
+    "sortOrder": 3,
+    "caseNames": [
+     "五个成绩降序",
+     "单个成绩"
+    ],
+    "locked": true,
+    "passed": false,
+    "attemptCount": 0
+   }
+  ]
+ }
+}

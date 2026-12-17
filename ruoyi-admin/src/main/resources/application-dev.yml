@@ -18,7 +18,7 @@ spring:
           driverClassName: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://10.7.80.127:3306/ruoyi-ai?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&autoReconnect=true&rewriteBatchedStatements=true
           username: root
-          password: aiclass$2025
+          password: ${DB_PASSWORD:aiclass$2025}
 
       hikari:
         # 最大连接池数量
@@ -105,6 +105,38 @@ pdf:
 --- # MCP配置 - 禁用自动启动（数据库中存在错误配置）
 mcp:
   auto-start: false
+
+--- # 教学答疑（DeepSeek）
+teaching:
+  qa:
+    deepseek-api-host: https://api.deepseek.com/
+    deepseek-model: deepseek-chat
+    # API Key 优先从环境变量 DEEPSEEK_API_KEY 读取，也可在此覆盖
+    # deepseek-api-key: sk-xxx
+    local-retrieval-only: true
+
+--- # 智能教学（edu）AI配置：key解析链 edu.ai → teaching.qa → 环境变量 DEEPSEEK_API_KEY
+edu:
+  ai:
+    api-host: https://api.deepseek.com/
+    model: deepseek-chat
+    # api-key: sk-xxx
+  compile:
+    # 在线编译判分开关；gcc缺失或false时自动降级为纯AI评分
+    enabled: true
+    # gcc路径：留空则自动探测PATH（Windows为gcc.exe，Linux为gcc）
+    # 本机使用Dev-C++自带的MinGW（TDM gcc 4.9.2）；学校Linux服务器留空走PATH即可
+    gcc-path: "C:/Program Files (x86)/Dev-Cpp/MinGW64/bin/gcc.exe"
+    compile-timeout-ms: 10000
+    run-timeout-ms: 5000
+    max-output-kb: 64
+  file:
+    # 作业附件存储目录（相对路径基于应用工作目录；生产建议绝对路径如 /data/edu-files）
+    base-dir: ./edu-files
+    # 单文件上限（MB）
+    max-size-mb: 50
+    # 允许的扩展名白名单
+    allowed-exts: doc,docx,pdf,txt,md,zip,rar,7z,png,jpg,jpeg,gif,bmp,xlsx,xls,pptx,ppt,c,cpp,h,java,py
 
 
 

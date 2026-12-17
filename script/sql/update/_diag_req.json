@@ -1,0 +1,4 @@
+{
+  "courseId": 9200000000000002001,
+  "code": "#include <stdio.h>\nint main()\n{\n    int n, i;\n    int a[10];\n    scanf(\"%d\", &n);\n    for (i = 0; i < n; i++)\n        scanf(\"%d\", a[i]);\n    /* 忘记取地址符，且未对n做边界检查 */\n    int max = a[0];\n    for (i = 1; i < n; i++)\n        if (a[i] > max)\n            max = a[i];\n    printf(\"max=%d\", max);\n    return 0;\n}\n"
+}

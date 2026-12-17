@@ -264,9 +264,16 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
         } catch (Exception ex) {
             log.warn("删除向量数据失败，继续执行本地数据删除: {}", ex.getMessage());
         }
-        // 删除附件和知识片段
+        // 删除附件和知识片段（兼容两种键：varchar kid 与数字 id 字符串，页面上传的文档存的是后者）
         fragmentMapper.deleteByMap(map);
         attachMapper.deleteByMap(map);
+        String numericKid = String.valueOf(knowledgeInfo.getId());
+        if (!numericKid.equals(knowledgeInfo.getKid())) {
+            Map<String, Object> numericMap = new HashMap<>();
+            numericMap.put("kid", numericKid);
+            fragmentMapper.deleteByMap(numericMap);
+            attachMapper.deleteByMap(numericMap);
+        }
         // 删除知识库
         map.put("kid", knowledgeInfo.getKid());
         baseMapper.deleteByMap(map);
@@ -277,6 +284,7 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
         storeContent(bo.getFile(), bo.getKid());
     }
 
+    @Override
     public void storeContent(MultipartFile file, String kid) {
         String fileName = file.getOriginalFilename();
         List<String> chunkList = new ArrayList<>();
@@ -286,6 +294,15 @@ public class KnowledgeInfoServiceImpl implements IKnowledgeInfoService {
         knowledgeAttach.setDocId(docId);
         knowledgeAttach.setDocName(fileName);
         knowledgeAttach.setDocType(fileName.substring(fileName.lastIndexOf(".") + 1));
+        // 同名文档覆盖：删除旧附件与旧片段，避免 (kid, doc_name) 唯一键冲突且避免陈旧内容残留
+        List<KnowledgeAttach> olds = attachMapper.selectList(Wrappers.<KnowledgeAttach>lambdaQuery()
+                .eq(KnowledgeAttach::getKid, kid)
+                .eq(KnowledgeAttach::getDocName, fileName));
+        for (KnowledgeAttach old : olds) {
+            fragmentMapper.delete(Wrappers.<KnowledgeFragment>lambdaQuery()
+                    .eq(KnowledgeFragment::getDocId, old.getDocId()));
+            attachMapper.deleteById(old.getId());
+        }
         String content = "";
         ResourceLoader resourceLoader = resourceLoaderFactory.getLoaderByFileType(knowledgeAttach.getDocType());
         // 文档分段入库

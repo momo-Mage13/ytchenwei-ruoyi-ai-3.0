@@ -135,6 +135,12 @@
                 <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
                 <version>${springdoc.version}</version>
             </dependency>
+            <!-- 统一springdoc版本，避免knife4j拖入旧版webmvc-ui与webmvc-api混用导致启动失败 -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
 
             <dependency>
                 <groupId>com.github.therapi</groupId>
@@ -394,7 +400,6 @@
         <module>ruoyi-modules-api</module>
         <module>ruoyi-admin</module>
         <module>ruoyi-extend</module>
-        <module>ruoyi-manage</module>
     </modules>
 
     <packaging>pom</packaging>

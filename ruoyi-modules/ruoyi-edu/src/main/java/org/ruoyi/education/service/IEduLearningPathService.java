@@ -1,78 +1,27 @@
 package org.ruoyi.education.service;
 
-import org.ruoyi.core.page.PageQuery;
-import org.ruoyi.core.page.TableDataInfo;
 import org.ruoyi.education.domain.EduLearningPath;
-import org.ruoyi.education.domain.bo.EduLearningPathBo;
-import org.ruoyi.education.domain.vo.EduLearningPathVo;
 
-import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 学习路径Service接口
- *
- * @author ruoyi
- * @date 2025-05-07
+ * 学习计划服务：LLM从真实活动目录生成，步骤完成状态由学习档案自动同步
  */
 public interface IEduLearningPathService {
 
-    /**
-     * 查询学习路径
-     *
-     * @param id 主键
-     * @return 学习路径视图对象
-     */
-    EduLearningPathVo queryById(Long id);
+    /** 我的计划列表（含步骤与同步状态） */
+    List<Map<String, Object>> myPlans();
 
-    /**
-     * 分页查询学习路径列表
-     *
-     * @param bo        查询条件
-     * @param pageQuery 分页参数
-     * @return 学习路径分页列表
-     */
-    TableDataInfo<EduLearningPathVo> queryPageList(EduLearningPathBo bo, PageQuery pageQuery);
+    /** 生成学习计划（基于薄弱知识点与未完成活动目录） */
+    Map<String, Object> generate(Long courseId, Integer days);
 
-    /**
-     * 查询学习路径列表
-     *
-     * @param bo 查询条件
-     * @return 学习路径列表
-     */
-    List<EduLearningPathVo> queryList(EduLearningPathBo bo);
+    /** 手动打卡步骤（仅非自动同步步骤） */
+    Boolean checkStep(Long stepId);
 
-    /**
-     * 新增学习路径
-     *
-     * @param bo 学习路径业务对象
-     * @return 是否成功
-     */
-    Boolean insertByBo(EduLearningPathBo bo);
+    /** 删除我的计划（连同步骤） */
+    Boolean deleteMyPlan(Long pathId);
 
-    /**
-     * 修改学习路径
-     *
-     * @param bo 学习路径业务对象
-     * @return 是否成功
-     */
-    Boolean updateByBo(EduLearningPathBo bo);
-
-    /**
-     * 校验并批量删除学习路径信息
-     *
-     * @param ids     待删除的主键集合
-     * @param isValid 是否进行有效性校验
-     * @return 是否成功
-     */
-    Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid);
-
-    /**
-     * AI生成学习路径
-     *
-     * @param studentId 学生ID
-     * @param courseId  课程ID
-     * @return 学习路径数据(JSON格式)
-     */
-    String generateAiLearningPath(Long studentId, Long courseId);
+    /** 档案实体查询（其他服务复用） */
+    EduLearningPath getById(Long pathId);
 }

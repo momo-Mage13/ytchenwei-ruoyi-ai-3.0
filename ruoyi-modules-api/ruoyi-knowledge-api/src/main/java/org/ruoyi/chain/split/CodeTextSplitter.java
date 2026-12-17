@@ -10,8 +10,11 @@ import java.util.List;
 @AllArgsConstructor
 @Slf4j
 public class CodeTextSplitter implements TextSplitter {
+
+    private final CharacterTextSplitter characterTextSplitter;
+
     @Override
     public List<String> split(String content, String kid) {
-        return null;
+        return characterTextSplitter.split(content, kid);
     }
 }

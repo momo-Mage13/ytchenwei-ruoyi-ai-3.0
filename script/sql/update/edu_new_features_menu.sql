@@ -5,35 +5,35 @@
 
 -- 1、学习路径表
 CREATE TABLE IF NOT EXISTS edu_learning_path (
-    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    student_id BIGINT NOT NULL COMMENT '学生ID',
-    course_id BIGINT DEFAULT NULL COMMENT '课程ID',
-    path_name VARCHAR(200) NOT NULL COMMENT '学习路径名称',
-    path_data LONGTEXT COMMENT '学习路径数据(JSON格式)',
-    current_step INT DEFAULT 0 COMMENT '当前学习步骤',
-    total_steps INT DEFAULT 0 COMMENT '总步骤数',
-    progress DECIMAL(5,2) DEFAULT 0.00 COMMENT '学习进度(百分比)',
-    ai_generated TINYINT DEFAULT 1 COMMENT '是否AI生成(0否 1是)',
-    status CHAR(1) DEFAULT '0' COMMENT '状态(0进行中 1已完成 2已暂停)',
-    start_time DATETIME DEFAULT NULL COMMENT '开始时间',
-    complete_time DATETIME DEFAULT NULL COMMENT '完成时间',
-    remark VARCHAR(500) DEFAULT NULL COMMENT '备注',
-    create_dept BIGINT DEFAULT NULL COMMENT '创建部门',
-    create_by VARCHAR(50) DEFAULT NULL COMMENT '创建人',
-    create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_by VARCHAR(50) DEFAULT NULL COMMENT '更新人',
-    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    tenant_id BIGINT DEFAULT 0 COMMENT '租户ID',
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    student_id BIGINT NOT NULL,
+    course_id BIGINT DEFAULT NULL,
+    path_name VARCHAR(200) NOT NULL,
+    path_data LONGTEXT,
+    current_step INT DEFAULT 0,
+    total_steps INT DEFAULT 0,
+    progress DECIMAL(5,2) DEFAULT 0.00,
+    ai_generated TINYINT DEFAULT 1,
+    status CHAR(1) DEFAULT '0',
+    start_time DATETIME DEFAULT NULL,
+    complete_time DATETIME DEFAULT NULL,
+    remark VARCHAR(500) DEFAULT NULL,
+    create_dept BIGINT DEFAULT NULL,
+    create_by BIGINT DEFAULT NULL,
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_by BIGINT DEFAULT NULL,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    tenant_id BIGINT DEFAULT 0,
     PRIMARY KEY (id),
     KEY idx_student_id (student_id),
     KEY idx_course_id (course_id)
-) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学习路径表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学习路径表';
 
 -- 2、测试数据
-INSERT IGNORE INTO edu_learning_path (id, student_id, course_id, path_name, path_data, current_step, total_steps, progress, ai_generated, status, create_by, create_time, update_time) VALUES
-(1, 1, 1, 'Java开发学习路径', '{"steps":[{"name":"Java基础","completed":true},{"name":"面向对象","completed":true},{"name":"集合框架","completed":true},{"name":"多线程","completed":false},{"name":"网络编程","completed":false}]}', 3, 10, 30.00, 1, '0', 'admin', NOW(), NOW()),
-(2, 2, 2, 'Python数据分析路径', '{"steps":[{"name":"Python基础","completed":true},{"name":"NumPy","completed":true},{"name":"Pandas","completed":true},{"name":"Matplotlib","completed":true}]}', 7, 8, 87.50, 1, '0', 'admin', NOW(), NOW()),
-(3, 3, 1, 'Web前端开发路径', '{"steps":[{"name":"HTML/CSS","completed":true},{"name":"JavaScript","completed":true},{"name":"Vue.js","completed":true}]}', 10, 10, 100.00, 0, '1', 'admin', NOW(), NOW());
+INSERT IGNORE INTO edu_learning_path (id, student_id, course_id, path_name, path_data, current_step, total_steps, progress, ai_generated, status, create_by) VALUES
+(1, 1, 1, 'Java开发学习路径', '{"steps":[{"name":"Java基础","completed":true},{"name":"面向对象","completed":true},{"name":"集合框架","completed":true},{"name":"多线程","completed":false},{"name":"网络编程","completed":false}]}', 3, 10, 30.00, 1, '0', 1),
+(2, 2, 2, 'Python数据分析路径', '{"steps":[{"name":"Python基础","completed":true},{"name":"NumPy","completed":true},{"name":"Pandas","completed":true},{"name":"Matplotlib","completed":true}]}', 7, 8, 87.50, 1, '0', 1),
+(3, 3, 1, 'Web前端开发路径', '{"steps":[{"name":"HTML/CSS","completed":true},{"name":"JavaScript","completed":true},{"name":"Vue.js","completed":true}]}', 10, 10, 100.00, 0, '1', 1);
 
 -- 3、菜单数据 - 新功能菜单
 

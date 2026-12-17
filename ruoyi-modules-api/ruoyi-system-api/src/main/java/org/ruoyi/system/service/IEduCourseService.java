@@ -47,9 +47,9 @@ public interface IEduCourseService {
     Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid);
 
     /**
-     * 生成AI大纲
+     * 生成AI大纲（课程名称+简介任一即可）
      */
-    String generateAiOutline(String description);
+    String generateAiOutline(String courseName, String courseIntro);
 
     /**
      * 异步生成AI大纲

@@ -99,6 +99,11 @@ public class EduCourseVo implements Serializable {
     private String status;
 
     /**
+     * 课程知识库ID（knowledge_info.id，懒初始化）
+     */
+    private Long knowledgeId;
+
+    /**
      * 创建人
      */
     @ExcelProperty(value = "创建人")

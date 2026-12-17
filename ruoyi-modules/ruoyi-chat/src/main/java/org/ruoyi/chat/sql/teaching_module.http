@@ -1,0 +1,47 @@
+### 教学知识库列表
+GET http://localhost:8080/teaching/knowledge/list
+Authorization: Bearer {{token}}
+clientId: web
+
+### 新增教学知识库
+POST http://localhost:8080/teaching/knowledge/save
+Content-Type: application/json
+Authorization: Bearer {{token}}
+clientId: web
+
+{
+  "kname": "教学示例知识库",
+  "description": "用于课程答疑",
+  "vectorModelName": "weaviate",
+  "embeddingModelId": "1",
+  "embeddingModelName": "text-embedding-model",
+  "retrieveLimit": 5,
+  "textBlockSize": 300,
+  "overlapChar": 30,
+  "share": 0
+}
+
+### 智能答疑
+POST http://localhost:8080/teaching/qa/ask
+Content-Type: application/json
+Authorization: Bearer {{token}}
+clientId: web
+
+{
+  "knowledgeId": "1",
+  "question": "课程第一章的重点是什么？",
+  "topK": 5
+}
+
+### 智能答疑（流式SSE）
+POST http://localhost:8080/teaching/qa/ask/stream
+Content-Type: application/json
+Accept: text/event-stream
+Authorization: Bearer {{token}}
+clientId: web
+
+{
+  "knowledgeId": "1",
+  "question": "请用三点总结第一章，并给出学习建议。",
+  "topK": 5
+}

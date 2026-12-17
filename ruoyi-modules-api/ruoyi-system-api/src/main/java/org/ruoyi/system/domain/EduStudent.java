@@ -75,6 +75,11 @@ public class EduStudent extends BaseEntity {
     private String address;
 
     /**
+     * 绑定的系统用户ID（学习档案按用户维度聚合）
+     */
+    private Long userId;
+
+    /**
      * 状态 0-正常 1-禁用 2-毕业
      */
     private String status;

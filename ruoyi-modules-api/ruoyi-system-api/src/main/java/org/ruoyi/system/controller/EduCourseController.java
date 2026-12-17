@@ -110,7 +110,7 @@ public class EduCourseController {
     @Log(title = "课程管理", businessType = BusinessType.OTHER)
     @PostMapping("/generateOutline")
     public R<String> generateOutline(@RequestBody EduCourseBo bo) {
-        String outline = eduCourseService.generateAiOutline(bo.getCourseIntro());
+        String outline = eduCourseService.generateAiOutline(bo.getCourseName(), bo.getCourseIntro());
         return R.ok("操作成功", outline);
     }
 }

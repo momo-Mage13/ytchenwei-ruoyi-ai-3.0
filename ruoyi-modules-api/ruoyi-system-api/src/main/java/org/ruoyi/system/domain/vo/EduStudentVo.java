@@ -87,6 +87,14 @@ public class EduStudentVo implements Serializable {
     /**
      * 状态 0-正常 1-禁用 2-毕业
      */
+    /**
+     * 绑定的系统用户ID
+     */
+    private Long userId;
+
+    /**
+     * 状态 0-正常 1-禁用 2-毕业
+     */
     @ExcelProperty(value = "状态")
     private String status;
 

@@ -91,6 +91,11 @@ public class EduCourse extends BaseEntity {
     private String status;
 
     /**
+     * 课程知识库ID（knowledge_info.id，懒初始化）
+     */
+    private Long knowledgeId;
+
+    /**
      * 逻辑删除 0-未删除 1-已删除
      */
     @TableLogic

@@ -79,4 +79,9 @@ public class EduStudentBo extends BaseEntity {
      */
     private String status;
 
+    /**
+     * 绑定的系统用户ID
+     */
+    private Long userId;
+
 }

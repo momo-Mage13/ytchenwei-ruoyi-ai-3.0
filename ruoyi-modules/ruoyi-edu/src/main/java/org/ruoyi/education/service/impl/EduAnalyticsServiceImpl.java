@@ -1,0 +1,551 @@
+package org.ruoyi.education.service.impl;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import lombok.RequiredArgsConstructor;
+import org.ruoyi.common.core.exception.ServiceException;
+import org.ruoyi.common.core.utils.StringUtils;
+import org.ruoyi.common.satoken.utils.LoginHelper;
+import org.ruoyi.education.constant.EduConstants;
+import org.ruoyi.education.domain.EduAnswerRecord;
+import org.ruoyi.education.domain.EduCodeSubmission;
+import org.ruoyi.education.domain.EduHomework;
+import org.ruoyi.education.domain.EduKnowledgePoint;
+import org.ruoyi.education.domain.EduQuestion;
+import org.ruoyi.education.domain.EduTraining;
+import org.ruoyi.education.domain.EduTrainingStage;
+import org.ruoyi.education.mapper.EduAnswerRecordMapper;
+import org.ruoyi.education.mapper.EduCodeSubmissionMapper;
+import org.ruoyi.education.mapper.EduHomeworkMapper;
+import org.ruoyi.education.mapper.EduKnowledgePointMapper;
+import org.ruoyi.education.mapper.EduQuestionMapper;
+import org.ruoyi.education.mapper.EduTrainingMapper;
+import org.ruoyi.education.mapper.EduTrainingStageMapper;
+import org.ruoyi.education.service.IEduAnalyticsService;
+import org.ruoyi.education.service.IEduEnrollmentService;
+import org.ruoyi.system.domain.EduStudent;
+import org.ruoyi.system.mapper.SysUserMapper;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 学情分析：全部指标从统一学习档案聚合，无二次录入
+ */
+@RequiredArgsConstructor
+@Service
+public class EduAnalyticsServiceImpl implements IEduAnalyticsService {
+
+    private final EduCodeSubmissionMapper submissionMapper;
+    private final EduAnswerRecordMapper answerRecordMapper;
+    private final EduQuestionMapper questionMapper;
+    private final EduKnowledgePointMapper knowledgePointMapper;
+    private final EduHomeworkMapper homeworkMapper;
+    private final EduTrainingMapper trainingMapper;
+    private final EduTrainingStageMapper stageMapper;
+    private final IEduEnrollmentService enrollmentService;
+    private final SysUserMapper sysUserMapper;
+
+    @Override
+    public Map<String, Object> classOverview(Long courseId) {
+        List<EduStudent> students = enrollmentService.courseStudents(courseId);
+        List<Long> userIds = userIdsOf(students);
+        List<EduCodeSubmission> submissions = courseSubmissions(courseId);
+
+        Map<String, Object> overview = new LinkedHashMap<>();
+        overview.put("studentCount", students.size());
+        overview.put("totalSubmissions", submissions.size());
+        overview.put("avgScore", avg(effectiveScores(submissions)));
+
+        long homeworkTotal = homeworkMapper.selectCount(Wrappers.lambdaQuery(EduHomework.class)
+            .eq(EduHomework::getCourseId, courseId)
+            .eq(EduHomework::getStatus, EduConstants.STATUS_PUBLISHED));
+        long homeworkSubmitted = submissions.stream()
+            .filter(s -> Integer.valueOf(EduConstants.SUBMIT_HOMEWORK).equals(s.getBizType()))
+            .map(s -> s.getUserId() + ":" + s.getBizId())
+            .collect(Collectors.toSet()).size();
+        overview.put("homeworkPublishCount", homeworkTotal);
+        overview.put("homeworkSubmitPairs", homeworkSubmitted);
+        overview.put("homeworkSubmitRate", homeworkTotal == 0 || userIds.isEmpty() ? null
+            : round(homeworkSubmitted * 100.0 / (homeworkTotal * userIds.size())));
+
+        int stageTotal = 0;
+        long stagePassed = 0;
+        for (EduTraining training : publishedTrainings(courseId)) {
+            List<EduTrainingStage> stages = stagesOf(training.getId());
+            stageTotal += stages.size();
+            for (EduTrainingStage stage : stages) {
+                for (Long userId : userIds) {
+                    if (bestEffective(userId, Integer.valueOf(EduConstants.SUBMIT_TRAINING),
+                        stage.getId(), passLine(stage))) {
+                        stagePassed++;
+                    }
+                }
+            }
+        }
+        overview.put("trainingStageTotal", stageTotal);
+        overview.put("trainingStagePassed", stagePassed);
+        overview.put("trainingPassRate", stageTotal == 0 || userIds.isEmpty() ? null
+            : round(stagePassed * 100.0 / ((long) stageTotal * userIds.size())));
+
+        LocalDate since = LocalDate.now().minusDays(7);
+        long activeStudents = submissions.stream()
+            .filter(s -> toLocalDate(s.getSubmitTime()).isAfter(since))
+            .map(EduCodeSubmission::getUserId).collect(Collectors.toSet()).size();
+        overview.put("activeStudents7d", activeStudents);
+        return overview;
+    }
+
+    @Override
+    public List<Map<String, Object>> knowledgeMastery(Long courseId) {
+        List<EduKnowledgePoint> kps = knowledgePointMapper.selectList(
+            Wrappers.lambdaQuery(EduKnowledgePoint.class)
+                .eq(EduKnowledgePoint::getCourseId, courseId)
+                .orderByAsc(EduKnowledgePoint::getSortOrder));
+        List<EduQuestion> questions = questionMapper.selectList(Wrappers.lambdaQuery(EduQuestion.class)
+            .eq(EduQuestion::getCourseId, courseId));
+        Map<Long, EduQuestion> questionMap = questions.stream()
+            .collect(Collectors.toMap(EduQuestion::getId, q -> q, (a, b) -> a));
+        List<EduAnswerRecord> answers = answerRecordMapper.selectList(Wrappers.lambdaQuery(EduAnswerRecord.class)
+            .eq(EduAnswerRecord::getCourseId, courseId));
+        List<EduCodeSubmission> submissions = courseSubmissions(courseId);
+        // biz → 关联知识点串
+        Map<Long, String> activityKps = new LinkedHashMap<>();
+        for (EduQuestion q : questions) {
+            activityKps.put(q.getId(), q.getKnowledgePoints());
+        }
+        for (EduTraining training : publishedTrainings(courseId)) {
+            for (EduTrainingStage stage : stagesOf(training.getId())) {
+                activityKps.put(stage.getId(), stage.getKnowledgePoints());
+            }
+        }
+        for (EduHomework homework : homeworkMapper.selectList(Wrappers.lambdaQuery(EduHomework.class)
+            .eq(EduHomework::getCourseId, courseId))) {
+            activityKps.put(homework.getId(), homework.getKnowledgePoints());
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (EduKnowledgePoint kp : kps) {
+            int attempts = 0;
+            BigDecimal scoreSum = BigDecimal.ZERO;
+            // 选择题正确率
+            for (EduAnswerRecord record : answers) {
+                EduQuestion q = questionMap.get(record.getQuestionId());
+                if (q == null || !kpReferenced(q.getKnowledgePoints(), kp.getId())) {
+                    continue;
+                }
+                attempts++;
+                scoreSum = scoreSum.add(record.getIsCorrect() != null && record.getIsCorrect() == 1
+                    ? BigDecimal.valueOf(100) : BigDecimal.ZERO);
+            }
+            // 代码提交（练习/作业/实训关卡）取每人每活动最好成绩
+            Map<String, BigDecimal> best = new LinkedHashMap<>();
+            for (EduCodeSubmission s : submissions) {
+                String kpCsv = activityKps.get(s.getBizId());
+                if (s.getBizType() == null || !kpReferenced(kpCsv, kp.getId())
+                    || Integer.valueOf(EduConstants.SUBMIT_DIAGNOSIS).equals(s.getBizType())) {
+                    continue;
+                }
+                String key = s.getUserId() + ":" + s.getBizType() + ":" + s.getBizId();
+                BigDecimal score = effective(s);
+                if (score != null) {
+                    best.merge(key, score, BigDecimal::max);
+                }
+            }
+            for (BigDecimal score : best.values()) {
+                attempts++;
+                scoreSum = scoreSum.add(score);
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("kpId", kp.getId());
+            item.put("name", kp.getName());
+            item.put("category", kp.getCategory());
+            item.put("attempts", attempts);
+            item.put("mastery", attempts == 0 ? null
+                : round(scoreSum.doubleValue() / attempts));
+            result.add(item);
+        }
+        result.sort(Comparator.comparing(m -> m.get("mastery") == null ? -1.0
+            : ((BigDecimal) m.get("mastery")).doubleValue()));
+        return result;
+    }
+
+    @Override
+    public List<Map<String, Object>> myKnowledgeMastery(Long courseId) {
+        return knowledgeMasteryPersonal(courseId, LoginHelper.getUserId());
+    }
+
+    @Override
+    public Map<String, Object> activityProgress(Long courseId) {
+        List<EduStudent> students = enrollmentService.courseStudents(courseId);
+        List<Long> userIds = userIdsOf(students);
+        Map<String, Object> progress = new LinkedHashMap<>();
+        List<Map<String, Object>> trainings = new ArrayList<>();
+        for (EduTraining training : publishedTrainings(courseId)) {
+            List<Map<String, Object>> stageViews = new ArrayList<>();
+            for (EduTrainingStage stage : stagesOf(training.getId())) {
+                long passed = 0;
+                long attempted = 0;
+                BigDecimal scoreSum = BigDecimal.ZERO;
+                int scoreCnt = 0;
+                for (Long userId : userIds) {
+                    List<EduCodeSubmission> subs = submissionsOf(userId,
+                        Integer.valueOf(EduConstants.SUBMIT_TRAINING), stage.getId());
+                    if (!subs.isEmpty()) {
+                        attempted++;
+                    }
+                    BigDecimal best = subs.stream().map(this::effective)
+                        .filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(null);
+                    if (best != null) {
+                        scoreSum = scoreSum.add(best);
+                        scoreCnt++;
+                    }
+                    if (best != null && best.compareTo(passLine(stage)) >= 0) {
+                        passed++;
+                    }
+                }
+                Map<String, Object> sv = new LinkedHashMap<>();
+                sv.put("stageId", stage.getId());
+                sv.put("name", stage.getName());
+                sv.put("sortOrder", stage.getSortOrder());
+                sv.put("passScore", stage.getPassScore());
+                sv.put("passedCount", passed);
+                sv.put("attemptedCount", attempted);
+                sv.put("avgScore", scoreCnt == 0 ? null : round(scoreSum.doubleValue() / scoreCnt));
+                sv.put("passRate", userIds.isEmpty() ? null : round(passed * 100.0 / userIds.size()));
+                stageViews.add(sv);
+            }
+            Map<String, Object> tv = new LinkedHashMap<>();
+            tv.put("trainingId", training.getId());
+            tv.put("name", training.getName());
+            tv.put("gateMode", training.getGateMode());
+            tv.put("stages", stageViews);
+            trainings.add(tv);
+        }
+        progress.put("trainings", trainings);
+
+        List<Map<String, Object>> homeworks = new ArrayList<>();
+        for (EduHomework homework : homeworkMapper.selectList(Wrappers.lambdaQuery(EduHomework.class)
+            .eq(EduHomework::getCourseId, courseId)
+            .eq(EduHomework::getStatus, EduConstants.STATUS_PUBLISHED))) {
+            long submitted = 0;
+            long reviewed = 0;
+            BigDecimal scoreSum = BigDecimal.ZERO;
+            int scoreCnt = 0;
+            for (Long userId : userIds) {
+                List<EduCodeSubmission> subs = submissionsOf(userId,
+                    Integer.valueOf(EduConstants.SUBMIT_HOMEWORK), homework.getId());
+                if (!subs.isEmpty()) {
+                    submitted++;
+                    if (subs.stream().anyMatch(s ->
+                        EduConstants.SUBMIT_STATUS_REVIEWED.equals(s.getStatus()))) {
+                        reviewed++;
+                    }
+                }
+                BigDecimal best = subs.stream().map(this::effective)
+                    .filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(null);
+                if (best != null) {
+                    scoreSum = scoreSum.add(best);
+                    scoreCnt++;
+                }
+            }
+            Map<String, Object> hv = new LinkedHashMap<>();
+            hv.put("homeworkId", homework.getId());
+            hv.put("title", homework.getTitle());
+            hv.put("deadline", homework.getDeadline());
+            hv.put("submittedCount", submitted);
+            hv.put("submitRate", userIds.isEmpty() ? null : round(submitted * 100.0 / userIds.size()));
+            hv.put("reviewedCount", reviewed);
+            hv.put("avgScore", scoreCnt == 0 ? null : round(scoreSum.doubleValue() / scoreCnt));
+            homeworks.add(hv);
+        }
+        progress.put("homeworks", homeworks);
+
+        List<EduAnswerRecord> answers = answerRecordMapper.selectList(Wrappers.lambdaQuery(EduAnswerRecord.class)
+            .eq(EduAnswerRecord::getCourseId, courseId));
+        progress.put("choiceTotal", answers.size());
+        progress.put("choiceCorrect", answers.stream()
+            .filter(a -> a.getIsCorrect() != null && a.getIsCorrect() == 1).count());
+        return progress;
+    }
+
+    @Override
+    public List<Map<String, Object>> trend(Long courseId, Integer days) {
+        int span = days == null || days < 7 ? 14 : Math.min(days, 60);
+        List<EduCodeSubmission> submissions = courseSubmissions(courseId);
+        Map<LocalDate, Long> counts = submissions.stream()
+            .collect(Collectors.groupingBy(s -> toLocalDate(s.getSubmitTime()), Collectors.counting()));
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (int i = span - 1; i >= 0; i--) {
+            LocalDate day = LocalDate.now().minusDays(i);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("date", day.toString());
+            item.put("count", counts.getOrDefault(day, 0L));
+            result.add(item);
+        }
+        return result;
+    }
+
+    @Override
+    public Map<String, Object> studentDetail(Long courseId, Long userId) {
+        List<EduStudent> students = enrollmentService.courseStudents(courseId);
+        EduStudent student = students.stream()
+            .filter(s -> userId.equals(s.getUserId())).findFirst()
+            .orElseThrow(() -> new ServiceException("该学生不在此课程中"));
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("userId", userId);
+        detail.put("name", student.getName());
+        detail.put("studentNo", student.getStudentNo());
+        detail.put("clazz", student.getClazz());
+
+        List<EduCodeSubmission> mine = submissionsOf(userId, null, null).stream()
+            .filter(s -> courseId.equals(s.getCourseId())).toList();
+        detail.put("totalSubmissions", mine.size());
+        detail.put("avgScore", avg(effectiveScores(mine)));
+
+        List<Map<String, Object>> stageStatus = new ArrayList<>();
+        for (EduTraining training : publishedTrainings(courseId)) {
+            for (EduTrainingStage stage : stagesOf(training.getId())) {
+                List<EduCodeSubmission> subs = submissionsOf(userId,
+                    Integer.valueOf(EduConstants.SUBMIT_TRAINING), stage.getId());
+                BigDecimal best = subs.stream().map(this::effective)
+                    .filter(Objects::nonNull).max(BigDecimal::compareTo).orElse(null);
+                Map<String, Object> sv = new LinkedHashMap<>();
+                sv.put("stageId", stage.getId());
+                sv.put("name", training.getName() + " · " + stage.getName());
+                sv.put("passed", best != null && best.compareTo(passLine(stage)) >= 0);
+                sv.put("bestScore", best);
+                sv.put("attempts", subs.size());
+                stageStatus.add(sv);
+            }
+        }
+        detail.put("stages", stageStatus);
+
+        List<EduAnswerRecord> answers = answerRecordMapper.selectList(Wrappers.lambdaQuery(EduAnswerRecord.class)
+            .eq(EduAnswerRecord::getUserId, userId)
+            .eq(EduAnswerRecord::getCourseId, courseId));
+        detail.put("choiceAnswers", answers.size());
+        detail.put("choiceCorrect", answers.stream()
+            .filter(a -> a.getIsCorrect() != null && a.getIsCorrect() == 1).count());
+
+        detail.put("recentSubmissions", mine.stream()
+            .sorted(Comparator.comparing(EduCodeSubmission::getSubmitTime,
+                Comparator.nullsLast(Comparator.reverseOrder())))
+            .limit(10)
+            .map(s -> {
+                Map<String, Object> sv = new LinkedHashMap<>();
+                sv.put("id", s.getId());
+                sv.put("bizType", s.getBizType());
+                sv.put("bizId", s.getBizId());
+                sv.put("objectiveScore", s.getObjectiveScore());
+                sv.put("aiScore", s.getAiScore());
+                sv.put("finalScore", s.getFinalScore());
+                sv.put("teacherScore", s.getTeacherScore());
+                sv.put("status", s.getStatus());
+                sv.put("submitTime", s.getSubmitTime());
+                return sv;
+            }).toList());
+        return detail;
+    }
+
+    @Override
+    public Map<String, Object> myProfile() {
+        Long userId = LoginHelper.getUserId();
+        List<Long> courseIds = enrollmentService.myCourseIds();
+        Map<String, Object> profile = new LinkedHashMap<>();
+        if (courseIds.isEmpty()) {
+            profile.put("courses", List.of());
+            profile.put("totalSubmissions", 0);
+            profile.put("knowledgeMastery", List.of());
+            profile.put("recentSubmissions", List.of());
+            return profile;
+        }
+        List<EduCodeSubmission> mine = submissionMapper.selectList(
+            Wrappers.lambdaQuery(EduCodeSubmission.class)
+                .eq(EduCodeSubmission::getUserId, userId)
+                .in(EduCodeSubmission::getCourseId, courseIds)
+                .orderByDesc(EduCodeSubmission::getSubmitTime));
+        profile.put("totalSubmissions", mine.size());
+        Map<Integer, Long> byType = mine.stream()
+            .collect(Collectors.groupingBy(EduCodeSubmission::getBizType, Collectors.counting()));
+        profile.put("diagnosisCount", byType.getOrDefault(1, 0L));
+        profile.put("homeworkCount", byType.getOrDefault(2, 0L));
+        profile.put("exerciseCount", byType.getOrDefault(3, 0L));
+        profile.put("trainingCount", byType.getOrDefault(4, 0L));
+        profile.put("avgScore", avg(effectiveScores(mine)));
+
+        long studyDays = mine.stream().map(s -> toLocalDate(s.getSubmitTime()))
+            .distinct().count();
+        profile.put("studyDays", studyDays);
+
+        List<Map<String, Object>> kps = new ArrayList<>();
+        for (Long courseId : courseIds) {
+            kps.addAll(knowledgeMasteryPersonal(courseId, userId));
+        }
+        profile.put("knowledgeMastery", kps);
+
+        profile.put("recentSubmissions", mine.stream().limit(10).map(s -> {
+            Map<String, Object> sv = new LinkedHashMap<>();
+            sv.put("id", s.getId());
+            sv.put("bizType", s.getBizType());
+            sv.put("bizId", s.getBizId());
+            sv.put("finalScore", s.getFinalScore());
+            sv.put("objectiveScore", s.getObjectiveScore());
+            sv.put("status", s.getStatus());
+            sv.put("submitTime", s.getSubmitTime());
+            return sv;
+        }).toList());
+        return profile;
+    }
+
+    // ================= 私有 =================
+
+    private List<Map<String, Object>> knowledgeMasteryPersonal(Long courseId, Long userId) {
+        // 复用班级口径，仅过滤本人记录
+        List<EduKnowledgePoint> kps = knowledgePointMapper.selectList(
+            Wrappers.lambdaQuery(EduKnowledgePoint.class)
+                .eq(EduKnowledgePoint::getCourseId, courseId));
+        Map<Long, String> activityKps = new LinkedHashMap<>();
+        for (EduQuestion q : questionMapper.selectList(Wrappers.lambdaQuery(EduQuestion.class)
+            .eq(EduQuestion::getCourseId, courseId))) {
+            activityKps.put(q.getId(), q.getKnowledgePoints());
+        }
+        for (EduTraining training : publishedTrainings(courseId)) {
+            for (EduTrainingStage stage : stagesOf(training.getId())) {
+                activityKps.put(stage.getId(), stage.getKnowledgePoints());
+            }
+        }
+        for (EduHomework homework : homeworkMapper.selectList(Wrappers.lambdaQuery(EduHomework.class)
+            .eq(EduHomework::getCourseId, courseId))) {
+            activityKps.put(homework.getId(), homework.getKnowledgePoints());
+        }
+        List<EduAnswerRecord> answers = answerRecordMapper.selectList(
+            Wrappers.lambdaQuery(EduAnswerRecord.class)
+                .eq(EduAnswerRecord::getUserId, userId)
+                .eq(EduAnswerRecord::getCourseId, courseId));
+        List<EduCodeSubmission> submissions = submissionsOf(userId, null, null).stream()
+            .filter(s -> courseId.equals(s.getCourseId())).toList();
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (EduKnowledgePoint kp : kps) {
+            int attempts = 0;
+            BigDecimal scoreSum = BigDecimal.ZERO;
+            for (EduAnswerRecord record : answers) {
+                String kpCsv = activityKps.get(record.getQuestionId());
+                if (!kpReferenced(kpCsv, kp.getId())) {
+                    continue;
+                }
+                attempts++;
+                scoreSum = scoreSum.add(record.getIsCorrect() != null && record.getIsCorrect() == 1
+                    ? BigDecimal.valueOf(100) : BigDecimal.ZERO);
+            }
+            Map<String, BigDecimal> best = new LinkedHashMap<>();
+            for (EduCodeSubmission s : submissions) {
+                if (Integer.valueOf(EduConstants.SUBMIT_DIAGNOSIS).equals(s.getBizType())
+                    || !kpReferenced(activityKps.get(s.getBizId()), kp.getId())) {
+                    continue;
+                }
+                BigDecimal score = effective(s);
+                if (score != null) {
+                    best.merge(s.getBizType() + ":" + s.getBizId(), score, BigDecimal::max);
+                }
+            }
+            for (BigDecimal score : best.values()) {
+                attempts++;
+                scoreSum = scoreSum.add(score);
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("name", kp.getName());
+            item.put("category", kp.getCategory());
+            item.put("attempts", attempts);
+            item.put("mastery", attempts == 0 ? null : round(scoreSum.doubleValue() / attempts));
+            result.add(item);
+        }
+        return result;
+    }
+
+    private List<EduCodeSubmission> courseSubmissions(Long courseId) {
+        return submissionMapper.selectList(Wrappers.lambdaQuery(EduCodeSubmission.class)
+            .eq(EduCodeSubmission::getCourseId, courseId));
+    }
+
+    private List<EduCodeSubmission> submissionsOf(Long userId, Integer bizType, Long bizId) {
+        return submissionMapper.selectList(Wrappers.lambdaQuery(EduCodeSubmission.class)
+            .eq(EduCodeSubmission::getUserId, userId)
+            .eq(bizType != null, EduCodeSubmission::getBizType, bizType)
+            .eq(bizId != null, EduCodeSubmission::getBizId, bizId));
+    }
+
+    private boolean bestEffective(Long userId, Integer bizType, Long bizId, BigDecimal passLine) {
+        return submissionsOf(userId, bizType, bizId).stream().map(this::effective)
+            .filter(Objects::nonNull).anyMatch(score -> score.compareTo(passLine) >= 0);
+    }
+
+    private List<EduTraining> publishedTrainings(Long courseId) {
+        return trainingMapper.selectList(Wrappers.lambdaQuery(EduTraining.class)
+            .eq(EduTraining::getCourseId, courseId)
+            .eq(EduTraining::getStatus, EduConstants.STATUS_PUBLISHED));
+    }
+
+    private List<EduTrainingStage> stagesOf(Long trainingId) {
+        return stageMapper.selectList(Wrappers.lambdaQuery(EduTrainingStage.class)
+            .eq(EduTrainingStage::getTrainingId, trainingId)
+            .orderByAsc(EduTrainingStage::getSortOrder));
+    }
+
+    private List<Long> userIdsOf(List<EduStudent> students) {
+        return students.stream().map(EduStudent::getUserId)
+            .filter(Objects::nonNull).collect(Collectors.toList());
+    }
+
+    private BigDecimal effective(EduCodeSubmission s) {
+        return s.getTeacherScore() != null ? s.getTeacherScore() : s.getFinalScore();
+    }
+
+    private List<BigDecimal> effectiveScores(List<EduCodeSubmission> submissions) {
+        return submissions.stream().map(this::effective).filter(Objects::nonNull).toList();
+    }
+
+    private BigDecimal passLine(EduTrainingStage stage) {
+        return BigDecimal.valueOf(stage.getPassScore() == null ? 60 : stage.getPassScore());
+    }
+
+    private BigDecimal avg(List<BigDecimal> scores) {
+        return scores.isEmpty() ? null
+            : round(scores.stream().mapToDouble(BigDecimal::doubleValue).average().orElse(0));
+    }
+
+    private BigDecimal round(double value) {
+        return BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP);
+    }
+
+    private boolean kpReferenced(String knowledgePointsCsv, Long kpId) {
+        if (StringUtils.isBlank(knowledgePointsCsv)) {
+            return false;
+        }
+        for (String part : knowledgePointsCsv.split(",")) {
+            if (String.valueOf(kpId).equals(part.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private LocalDate toLocalDate(Date date) {
+        return date == null ? LocalDate.EPOCH
+            : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+}
