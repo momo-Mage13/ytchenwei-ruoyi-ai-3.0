@@ -61,4 +61,14 @@ public interface IEduMessageService {
      * @param deadline   截止时间
      */
     void syncHomeworkPublished(Long homeworkId, Long courseId, String title, Date deadline);
+
+    /**
+     * 组卷发布联动：为选课学生生成待办与通知（试卷/任务）
+     *
+     * @param paperId   试卷ID
+     * @param courseId  课程ID
+     * @param title     试卷/任务标题
+     * @param deadline  截止时间（可空）
+     */
+    void syncPaperPublished(Long paperId, Long courseId, String title, Date deadline);
 }

@@ -227,6 +227,41 @@ public class EduMessageServiceImpl implements IEduMessageService {
             deadline == null ? "请及时完成作业" : "截止时间：" + deadline, "homework", homeworkId);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void syncPaperPublished(Long paperId, Long courseId, String title, Date deadline) {
+        List<EduStudent> students = enrollmentService.courseStudents(courseId);
+        List<Long> userIds = students.stream()
+            .map(EduStudent::getUserId).filter(Objects::nonNull).distinct().toList();
+        if (userIds.isEmpty()) {
+            return;
+        }
+        int priority = priorityOf(deadline);
+        for (Long userId : userIds) {
+            Long exists = todoMapper.selectCount(
+                Wrappers.lambdaQuery(EduTodo.class)
+                    .eq(EduTodo::getUserId, userId)
+                    .eq(EduTodo::getBizType, "paper")
+                    .eq(EduTodo::getBizId, paperId));
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            EduTodo todo = new EduTodo();
+            todo.setUserId(userId);
+            todo.setCourseId(courseId);
+            todo.setTitle("完成任务：" + title);
+            todo.setBizType("paper");
+            todo.setBizId(paperId);
+            todo.setDueTime(deadline);
+            todo.setPriority(priority);
+            todo.setStatus(0);
+            todo.setSortOrder(0);
+            todoMapper.insert(todo);
+        }
+        send(userIds, "新任务发布：" + title,
+            deadline == null ? "请及时完成任务" : "截止时间：" + deadline, "paper", paperId);
+    }
+
     // ================= 私有 =================
 
     private EduTodo requireOwnTodo(Long id) {
