@@ -411,6 +411,125 @@ public class EduAnalyticsServiceImpl implements IEduAnalyticsService {
         return profile;
     }
 
+    @Override
+    public Map<String, Object> courseQuality(Long courseId) {
+        List<EduStudent> students = enrollmentService.courseStudents(courseId);
+        List<Long> userIds = userIdsOf(students);
+        List<EduCodeSubmission> submissions = courseSubmissions(courseId);
+
+        // 每生有效成绩集合 → 生均分
+        Map<Long, List<BigDecimal>> scoresByStudent = new LinkedHashMap<>();
+        Map<Long, Long> submitCountByStudent = new LinkedHashMap<>();
+        for (EduCodeSubmission s : submissions) {
+            submitCountByStudent.merge(s.getUserId(), 1L, Long::sum);
+            BigDecimal score = effective(s);
+            if (score != null) {
+                scoresByStudent.computeIfAbsent(s.getUserId(), k -> new ArrayList<>()).add(score);
+            }
+        }
+        Map<Long, BigDecimal> avgByStudent = new LinkedHashMap<>();
+        scoresByStudent.forEach((uid, list) ->
+            avgByStudent.put(uid, round(list.stream().mapToDouble(BigDecimal::doubleValue).average().orElse(0))));
+
+        // 成绩分布（按生均分分档）
+        int excellent = 0;
+        int good = 0;
+        int medium = 0;
+        int pass = 0;
+        int fail = 0;
+        for (BigDecimal avgScore : avgByStudent.values()) {
+            double v = avgScore.doubleValue();
+            if (v >= 90) {
+                excellent++;
+            } else if (v >= 80) {
+                good++;
+            } else if (v >= 70) {
+                medium++;
+            } else if (v >= 60) {
+                pass++;
+            } else {
+                fail++;
+            }
+        }
+        long graded = avgByStudent.size();
+        long passedCount = excellent + good + medium + pass;
+
+        Map<String, Object> quality = new LinkedHashMap<>();
+        quality.put("studentCount", students.size());
+        quality.put("gradedCount", graded);
+        quality.put("noScoreCount", students.size() - graded);
+        quality.put("avgScore", avg(new ArrayList<>(avgByStudent.values())));
+        quality.put("passRate", graded == 0 ? null : round(passedCount * 100.0 / graded));
+
+        Map<String, Object> distribution = new LinkedHashMap<>();
+        distribution.put("excellent", excellent);
+        distribution.put("good", good);
+        distribution.put("medium", medium);
+        distribution.put("pass", pass);
+        distribution.put("fail", fail);
+        quality.put("distribution", distribution);
+
+        // 提交率（有提交的学生 / 选课学生）
+        long submittedStudents = submitCountByStudent.keySet().stream().filter(userIds::contains).count();
+        quality.put("submitRate", userIds.isEmpty() ? null : round(submittedStudents * 100.0 / userIds.size()));
+
+        // 作业批阅率（已批阅提交 / 作业提交）
+        List<EduCodeSubmission> homeworkSubs = submissions.stream()
+            .filter(s -> Integer.valueOf(EduConstants.SUBMIT_HOMEWORK).equals(s.getBizType())).toList();
+        long reviewedCount = homeworkSubs.stream()
+            .filter(s -> EduConstants.SUBMIT_STATUS_REVIEWED.equals(s.getStatus())).count();
+        quality.put("homeworkSubmitCount", homeworkSubs.size());
+        quality.put("homeworkReviewedCount", reviewedCount);
+        quality.put("reviewRate", homeworkSubs.isEmpty() ? null : round(reviewedCount * 100.0 / homeworkSubs.size()));
+
+        // 近 7 天活跃
+        LocalDate since = LocalDate.now().minusDays(7);
+        quality.put("activeStudents7d", submissions.stream()
+            .filter(s -> toLocalDate(s.getSubmitTime()).isAfter(since))
+            .map(EduCodeSubmission::getUserId).collect(Collectors.toSet()).size());
+
+        // 薄弱知识点 TOP5（复用掌握度口径，取掌握度最低且有作答记录的）
+        List<Map<String, Object>> weak = new ArrayList<>();
+        for (Map<String, Object> kp : knowledgeMastery(courseId)) {
+            if (kp.get("mastery") == null) {
+                continue;
+            }
+            weak.add(kp);
+            if (weak.size() == 5) {
+                break;
+            }
+        }
+        quality.put("weakPoints", weak);
+
+        // 需关注学生：零提交或生均分低于 60
+        List<Map<String, Object>> attention = new ArrayList<>();
+        for (EduStudent student : students) {
+            if (student.getUserId() == null) {
+                continue;
+            }
+            long count = submitCountByStudent.getOrDefault(student.getUserId(), 0L);
+            BigDecimal avgScore = avgByStudent.get(student.getUserId());
+            boolean noWork = count == 0;
+            boolean lowScore = avgScore != null && avgScore.doubleValue() < 60;
+            if (!noWork && !lowScore) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("userId", student.getUserId());
+            row.put("name", student.getName());
+            row.put("studentNo", student.getStudentNo());
+            row.put("clazz", student.getClazz());
+            row.put("avgScore", avgScore);
+            row.put("submissionCount", count);
+            row.put("reason", noWork ? "零提交" : "生均分低于60");
+            attention.add(row);
+        }
+        attention.sort(Comparator.comparing(m -> m.get("avgScore") == null
+            ? -1.0 : ((BigDecimal) m.get("avgScore")).doubleValue()));
+        quality.put("attentionStudents", attention);
+        return quality;
+    }
+
     // ================= 私有 =================
 
     private List<Map<String, Object>> knowledgeMasteryPersonal(Long courseId, Long userId) {

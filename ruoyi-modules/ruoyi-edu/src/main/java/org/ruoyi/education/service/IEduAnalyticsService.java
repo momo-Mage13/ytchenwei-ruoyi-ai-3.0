@@ -29,4 +29,9 @@ public interface IEduAnalyticsService {
 
     /** 学生成长档案（本人） */
     Map<String, Object> myProfile();
+
+    /**
+     * 教学质量看板（单课程）：成绩分布、及格率、提交率、批阅率、活跃度、薄弱知识点、需关注学生
+     */
+    Map<String, Object> courseQuality(Long courseId);
 }

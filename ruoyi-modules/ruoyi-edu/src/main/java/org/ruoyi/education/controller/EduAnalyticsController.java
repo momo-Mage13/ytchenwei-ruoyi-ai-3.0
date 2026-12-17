@@ -60,6 +60,15 @@ public class EduAnalyticsController {
     }
 
     /**
+     * 教学质量看板（教师端，单课程）
+     */
+    @SaCheckPermission("education:analytics:board")
+    @GetMapping("/courseQuality")
+    public R<Map<String, Object>> courseQuality(@RequestParam Long courseId) {
+        return R.ok(analyticsService.courseQuality(courseId));
+    }
+
+    /**
      * 学生个体详情
      */
     @SaCheckPermission("education:analytics:list")
